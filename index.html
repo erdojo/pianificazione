@@ -672,12 +672,16 @@ function schedRow(x){
   const dt=(k,d,ch,old)=>'<span class="'+(ch?"chg":"")+'"><input type="date" class="scD" data-id="'+esc(x.c.oid)+'" data-k="'+k+'" value="'+ymd(d)+'" aria-label="'+(k==="st"?"Inizio":"Scadenza")+'"><span class="scW'+(isWork(d)?"":" off")+'"><b>'+esc(wlong.format(d))+"</b>"+(isWork(d)?"":" · non lavorativo")+'</span><span class="sub">'+(ch?esc(eraTxt(old)):"invariata")+"</span></span>";
   return'<div class="sc" data-row="'+esc(x.c.oid)+'"><span><label><input type="checkbox" name="scPick"'+(x.pick?" checked":"")+' value="'+esc(x.c.oid)+'"> '+esc(x.c.name)+"</label>"+(x.c.url?' <a class="scO" href="'+esc(x.c.url)+'" target="_blank" rel="noopener" title="Apri la card su Trello">Apri</a>':"")+'</span><span class="num">'+nf.format(x.h)+(x.noEff?" ?":"")+"</span>"+dt("st",x.st,x.chS,x.c.start)+dt("du",x.du,x.chD,x.c.due)+"</div>";
 }
+const grpTxt=g=>esc(g.p.name)+" · "+g.items.length+" attività, "+esc(h(g.items.reduce((s,x)=>s+x.h,0)))+" · fine prevista "+esc(dlong.format(g.end))+(g.skip?" · "+g.skip+" escluse":"");
+function setDates(x,st,du){x.st=st;x.du=du;
+  x.startIso=new Date(st.getFullYear(),st.getMonth(),st.getDate(),8,0,0).toISOString();x.dueIso=new Date(du.getFullYear(),du.getMonth(),du.getDate(),23,59,59).toISOString();
+  x.chS=!sameDay(x.c.start,st);x.chD=!sameDay(x.c.due,du);x.pick=!x.off&&(x.chS||x.chD)}
 function openSchedule(){
   const sc=buildSchedule(),all=sc.flatMap(g=>g.items),chg=all.filter(x=>x.chS||x.chD);
-  for(const x of all)x.pick=x.chS||x.chD;
-  $("scP").textContent=all.length+" attività aperte rimesse in fila da oggi, per urgenza, con al massimo "+DAY_H+" ore al giorno e solo nei giorni lavorativi. "+chg.length+" cambierebbero data di inizio o scadenza (in colore) e sono già selezionate: togli il pallino a quelle che non vuoi toccare. Le date sono una proposta: puoi correggerle qui prima di scrivere. Le card con pending attivo restano fuori. Su Trello non cambia nulla finché non premi il pulsante e confermi; le date vengono scritte a tuo nome e le automazioni Butler legate alle scadenze partono come al solito.";
+  for(const g of sc)for(const x of g.items){x.g=g;x.off=false;x.pick=x.chS||x.chD}
+  $("scP").textContent=all.length+" attività aperte rimesse in fila da oggi, per urgenza, con al massimo "+DAY_H+" ore al giorno e solo nei giorni lavorativi. "+chg.length+" cambierebbero data di inizio o scadenza (in colore) e sono già selezionate: togli il pallino a quelle che non vuoi toccare. Le date sono una proposta: se ne correggi una, le card successive dello stesso collaboratore slittano di conseguenza. Le card con pending attivo restano fuori. Su Trello non cambia nulla finché non premi il pulsante e confermi; le date vengono scritte a tuo nome e le automazioni Butler legate alle scadenze partono come al solito.";
   S.schedAll=all;S.schedChg=all.filter(x=>x.pick);$("scMsg").textContent="";$("scTog").hidden=!all.length;$("scTog").textContent="Deseleziona tutte";schedBtn();
-  $("scL").innerHTML=sc.map(g=>'<div class="grp">'+esc(g.p.name)+" · "+g.items.length+" attività, "+esc(h(g.items.reduce((s,x)=>s+x.h,0)))+" · fine prevista "+esc(dlong.format(g.end))+(g.skip?" · "+g.skip+" escluse":"")+'</div><div class="sc hd"><span>Card</span><span class="num">Ore</span><span>Inizio</span><span>Scadenza</span></div>'+g.items.map(schedRow).join("")).join("")||'<div class="empty">Nessuna attività aperta da mettere in calendario.</div>';
+  $("scL").innerHTML=sc.map(g=>'<div class="grp" data-g="'+esc(g.p.oid)+'">'+grpTxt(g)+'</div><div class="sc hd"><span>Card</span><span class="num">Ore</span><span>Inizio</span><span>Scadenza</span></div>'+g.items.map(schedRow).join("")).join("")||'<div class="empty">Nessuna attività aperta da mettere in calendario.</div>';
   $("ovS").hidden=false;$("scNo").focus();
 }
 function schedEdit(inp){
@@ -685,12 +689,19 @@ function schedEdit(inp){
   const k=inp.dataset.k,m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(inp.value);
   if(!m){inp.value=ymd(x[k]);return}
   const d=new Date(+m[1],+m[2]-1,+m[3]);let st=k==="st"?d:x.st,du=k==="du"?d:x.du,note="";
-  if(du<st){if(k==="st")du=new Date(st);else st=new Date(du);note="Inizio e scadenza allineati: la scadenza non può precedere l'inizio."}
-  x.st=st;x.du=du;
-  x.startIso=new Date(st.getFullYear(),st.getMonth(),st.getDate(),8,0,0).toISOString();x.dueIso=new Date(du.getFullYear(),du.getMonth(),du.getDate(),23,59,59).toISOString();
-  x.chS=!sameDay(x.c.start,st);x.chD=!sameDay(x.c.due,du);x.pick=x.chS||x.chD;
-  const row=inp.closest(".sc"),tmp=document.createElement("div");tmp.innerHTML=schedRow(x);row.replaceWith(tmp.firstChild);
-  schedPick();$("scMsg").textContent=note||(isWork(d)?"":"Attenzione: "+dlong.format(d)+" non è un giorno lavorativo.");
+  if(du<st){if(k==="st")du=new Date(st);else st=new Date(du);note="Inizio e scadenza allineati: la scadenza non può precedere l'inizio. "}
+  x.off=false;setDates(x,st,du);
+  /* le card successive dello stesso collaboratore ripartono da dove finisce questa */
+  const g=x.g,i=g.items.indexOf(x);let day=new Date(du),used=st.getTime()===du.getTime()?Math.min(x.h,DAY_H):(x.h%DAY_H||DAY_H);
+  if(!isWork(day)){day=nextWork(day);used=0}
+  for(const y of g.items.slice(i+1)){let rem=y.h;if(used>=DAY_H){day=nextWork(day);used=0}
+    const s0=new Date(day);while(rem>DAY_H-used+1e-9){rem-=DAY_H-used;day=nextWork(day);used=0}
+    used+=rem;setDates(y,s0,new Date(day))}
+  g.end=g.items.reduce((a,y)=>y.du>a?y.du:a,g.items[0].du);
+  for(const y of g.items.slice(i)){const row=$("scL").querySelector('.sc[data-row="'+y.c.oid+'"]');if(row){const tmp=document.createElement("div");tmp.innerHTML=schedRow(y);row.replaceWith(tmp.firstChild)}}
+  const hd=$("scL").querySelector('.grp[data-g="'+g.p.oid+'"]');if(hd)hd.innerHTML=grpTxt(g);
+  schedPick();const n=g.items.length-i-1;
+  $("scMsg").textContent=note+(isWork(d)?"":"Attenzione: "+dlong.format(d)+" non è un giorno lavorativo. ")+(n?n+" card successive di "+g.p.name+" ricalcolate.":"");
 }
 const dOr=x=>x?dfmt.format(new Date(x)):"vuota";
 async function applySchedule(){
@@ -970,7 +981,7 @@ $("bPush").onclick=openPush;
 $("dlgNo").onclick=()=>{if(!S.pushing)$("ov").hidden=true};
 $("scApply").onclick=applySchedule;
 function schedBtn(){const b=$("scApply"),n=(S.schedChg||[]).length;b.dataset.arm="";b.hidden=false;b.disabled=!n;b.textContent=n?"Scrivi le date su "+n+" card":(S.schedAll||[]).length?"Nessuna card selezionata":"Nessuna data da cambiare"}
-function schedPick(){const on=new Set([...document.querySelectorAll('#scL input[name=scPick]:checked')].map(x=>x.value));for(const i of S.schedAll||[])i.pick=on.has(i.c.oid);S.schedChg=(S.schedAll||[]).filter(i=>i.pick&&(i.chS||i.chD));$("scMsg").textContent="";schedBtn()}
+function schedPick(){const on=new Set([...document.querySelectorAll('#scL input[name=scPick]:checked')].map(x=>x.value));for(const i of S.schedAll||[]){i.pick=on.has(i.c.oid);i.off=!i.pick&&(i.chS||i.chD)}S.schedChg=(S.schedAll||[]).filter(i=>i.pick&&(i.chS||i.chD));$("scMsg").textContent="";schedBtn()}
 $("scL").addEventListener("change",e=>{if(S.pushing)return;if(e.target.name==="scPick")schedPick();else if(e.target.classList.contains("scD"))schedEdit(e.target)});
 $("scTog").onclick=()=>{if(S.pushing)return;const bs=[...document.querySelectorAll('#scL input[name=scPick]')],all=bs.every(x=>x.checked);for(const x of bs)x.checked=!all;$("scTog").textContent=all?"Seleziona tutte":"Deseleziona tutte";schedPick()};
 for(const id of["rQ","rKind","rSt"])$(id).addEventListener("input",renderLog);
