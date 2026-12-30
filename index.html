@@ -5,225 +5,890 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Pianificazione – Theta Group</title>
+<title>Pianificazione Lavori In Corso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --ink:#172b4d; --muted:#5e6c84; --line:#dfe1e6; --bg:#f4f5f7; --card:#fff;
-          --blue:#0c66e4; --ok:#1f845a; --bad:#c9372c; --warn:#a54800; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-         background:var(--bg); color:var(--ink); line-height:1.45; }
-  main { max-width: 760px; margin: 0 auto; padding: 2rem 1rem 3rem; }
-  h1 { font-size:1.5rem; margin:0 0 .25rem; }
-  .sub { color:var(--muted); margin:0 0 1.5rem; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1.25rem; margin-bottom:1rem; }
-  button { font:inherit; padding:.55rem 1rem; border-radius:6px; border:1px solid var(--line);
-           background:#fff; color:var(--ink); cursor:pointer; }
-  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
-  button:disabled { opacity:.5; cursor:default; }
-  .row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
-  table { width:100%; border-collapse:collapse; margin-top:.75rem; }
-  th, td { text-align:left; padding:.45rem .5rem; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:600; font-size:.85rem; }
-  td.num { font-variant-numeric: tabular-nums; white-space:nowrap; }
-  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
-  .note { color:var(--muted); font-size:.9rem; margin:.75rem 0 0; }
-  [hidden] { display:none !important; }
+/* Layout: barra comandi, riga di sintesi, poi tabella card a sinistra e carichi dei collaboratori a destra */
+:root{--bg:#f2f5f6;--panel:#fff;--ink:#16232b;--muted:#5b6a74;--line:#d5dce0;--accent:#0a6c82;--accent-soft:#def0f4;--good:#2c7a4b;--warn:#9a5b00;--warn-soft:#fbeed3;--crit:#b0302a;--crit-soft:#fbe3e0;
+--f-d:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--f-b:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10171b;--panel:#182228;--ink:#e3eaed;--muted:#93a2ab;--line:#2b3941;--accent:#55bcd2;--accent-soft:#16343d;--good:#6cc08b;--warn:#e2ab4d;--warn-soft:#3a2d12;--crit:#f08078;--crit-soft:#41201d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10171b;--panel:#182228;--ink:#e3eaed;--muted:#93a2ab;--line:#2b3941;--accent:#55bcd2;--accent-soft:#16343d;--good:#6cc08b;--warn:#e2ab4d;--warn-soft:#3a2d12;--crit:#f08078;--crit-soft:#41201d}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-b);font-variant-numeric:tabular-nums;padding:16px}
+h1,h2{font-family:var(--f-d);font-weight:600;margin:0;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:7px 12px;font-weight:500}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--panel)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sub{color:var(--muted);font-size:12px}
+.num{text-align:right;white-space:nowrap}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main>
-  <h1>Pianificazione – Theta Group</h1>
-  <p class="sub">Pagina di verifica del collegamento con Trello. Non è ancora la dashboard.</p>
 
-  <div class="card" id="box-https" hidden>
-    <strong class="warn">Connessione non protetta.</strong>
-    <p class="note">Questa pagina va aperta in <code>https://</code>. L'accesso a Trello è disattivato finché il certificato non è attivo.</p>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
+.top h1{font-size:24px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.status{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:12px}
+.status.err{border-color:var(--crit);background:var(--crit-soft)}
+.login{max-width:560px;margin:48px auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px}
+.login p{margin:8px 0 16px}
+.me{display:flex;gap:8px;align-items:center}
+.me button{padding:3px 8px;font-size:12px}
+</style>
+
+<section class="login" id="login" hidden>
+  <h1>Pianificazione Lavori In Corso</h1>
+  <p id="loginTxt">Accedi con il tuo account Trello. La pagina legge la bacheca Lavori In Corso con i tuoi permessi: in questa versione chiede la sola lettura, valida 30 giorni.</p>
+  <button class="primary" id="bLogin">Accedi con Trello</button>
+</section>
+
+<div id="app" hidden>
+<header class="top">
+  <div>
+    <h1>Pianificazione Lavori In Corso</h1>
+    <div class="sub" id="fresh">Dati non ancora letti da Trello</div>
+    <div class="sub me"><span id="me"></span><button id="bLogout">Esci</button></div>
   </div>
-
-  <div class="card" id="box-login" hidden>
-    <p style="margin-top:0">Accedi con il tuo account Trello. Per questa verifica viene chiesto il solo permesso di <strong>lettura</strong>, valido <strong>1 giorno</strong>.</p>
-    <button class="primary" id="btn-login">Accedi con Trello</button>
+  <div class="acts">
+    <button id="bRefresh">Aggiorna da Trello</button>
+    <button id="bPropose" disabled>Proponi assegnazioni</button>
+    <button id="bClear" disabled>Azzera piano</button>
+    <button id="bSched" disabled>Attualizza a oggi</button>
+    <button id="bPush" class="primary" disabled title="In questa versione la pagina è in sola lettura: l'invio a Trello arriva con il passo successivo.">Invia a Trello</button>
   </div>
+</header>
+<div class="status" id="status" role="status"><span id="statusTxt">Collegamento a Trello in corso…</span></div>
 
-  <div class="card" id="box-app" hidden>
-    <div class="row" style="justify-content:space-between">
-      <div>Accesso come <strong id="who">…</strong></div>
-      <div class="row">
-        <button id="btn-run">Ripeti verifica</button>
-        <button id="btn-logout">Esci</button>
-      </div>
+<style>
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs a{font:600 15px var(--f-d);color:var(--muted);text-decoration:none;padding:8px 14px;border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;margin-bottom:-1px}
+.tabs a[aria-current=page]{color:var(--ink);background:var(--panel);border-color:var(--line)}
+.tabs a span{font-weight:500}
+</style>
+<nav class="tabs" aria-label="Viste"><a href="#quadro" id="tabQ" aria-current="page">Quadro generale</a><a href="#pianificazione" id="tabA">Pianificazione</a><a href="#pending" id="tabB">Pending <span id="tabBn"></span></a><a href="#collaboratori" id="tabC">Collaboratori</a></nav>
+<div id="vQuad">
+<style>
+body{--s1:#257de0;--s2:#f47230}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body{--s1:#338ced;--s2:#e76624}}
+:root[data-theme="dark"] body{--s1:#338ced;--s2:#e76624}
+.qbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:var(--panel);padding:6px 12px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+.qbar select{border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 8px}
+.qh{font:600 18px var(--f-d);margin:16px 0 8px}
+.qg{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.qc{padding:12px}
+.qc h3{font:600 15px var(--f-d);margin:0 0 2px}
+.lg{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0 8px}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+.br{display:grid;grid-template-columns:minmax(90px,34%) minmax(0,1fr) 64px;gap:8px;align-items:center;padding:3px 4px;width:100%;border:0;background:transparent;text-align:left;border-radius:4px;font-weight:400}
+button.br:hover{background:var(--bg)}
+.br .bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.br .bt{position:relative;display:flex;gap:2px;height:14px}
+.br .bt i{display:block;height:100%;min-width:2px}
+.br .bt i:last-of-type{border-radius:0 4px 4px 0}
+.br .bt u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.br .bv{text-align:right;font-size:13px;white-space:nowrap}
+.c1{background:var(--s1)}.c2{background:var(--s2)}.cg{background:var(--muted);opacity:.55}.cc{background:var(--crit)}
+</style>
+<div class="qbar">
+  <div class="seg" role="group" aria-label="Unità di misura"><button id="uH" aria-pressed="true">Ore</button><button id="uN" aria-pressed="false">Numero di card</button></div>
+  <select id="qImp" aria-label="Impresa"><option value="">Tutte le imprese</option></select>
+  <span class="sub" id="qNote"></span>
+</div>
+<section class="tiles" aria-label="Sintesi generale">
+  <div class="tile"><span class="sub">Lavori aperti lavorabili</span><b id="qA">–</b><span class="sub" id="qAs">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Di cui da assegnare</span><b id="qT">–</b><span class="sub" id="qTs">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Lavori fermi in pending</span><b id="qP">–</b><span class="sub" id="qPs">&nbsp;</span></div>
+  <div class="tile" id="qOt"><span class="sub">Fermi oltre i giorni previsti</span><b id="qO">–</b><span class="sub" id="qOs">&nbsp;</span></div>
+</section>
+<h2 class="qh">Lavori aperti</h2>
+<div class="qg">
+  <section class="box qc"><h3>Per tipo attività</h3><div class="lg sub"><span><i class="c1"></i>da assegnare</span><span><i class="c2"></i>in carico ai collaboratori</span></div><div id="gA1"></div></section>
+  <section class="box qc"><h3>Per impresa</h3><div class="lg sub"><span><i class="c1"></i>da assegnare</span><span><i class="c2"></i>in carico ai collaboratori</span></div><div id="gA2"></div></section>
+  <section class="box qc"><h3>Per collaboratore</h3><div class="lg sub"><span><i class="c1"></i>lavorabile</span><span><i class="cg"></i>fermo in pending</span><span id="gA4cap"><i style="width:2px;background:var(--ink)"></i>ore disponibili</span></div><div id="gA4"></div></section>
+</div>
+<h2 class="qh">Lavori per impresa</h2>
+<style>
+.mx{border-collapse:collapse;width:100%;min-width:0;font-size:12px}
+.mx th{white-space:normal;text-transform:none;letter-spacing:0;font:500 11px var(--f-b);vertical-align:bottom;padding:4px;text-align:right;max-width:84px;overflow-wrap:anywhere}
+.mx th:first-child,.mx td:first-child{text-align:left;position:sticky;left:0;background:var(--panel)}
+.mx td{padding:0;border:2px solid var(--panel);text-align:right}
+.mx td span{display:block;padding:5px 6px;border-radius:3px;min-width:38px}
+.mx td:first-child{padding:0}
+.mx td:first-child button{border:0;background:transparent;padding:5px 6px;font-weight:500;text-align:left;white-space:nowrap}
+.mx td:first-child button:hover{color:var(--accent);text-decoration:underline}
+.mx tr.on td:first-child button{color:var(--accent);font-weight:600}
+.mx td.tot{font-weight:600;padding:5px 6px}
+</style>
+<section class="box qc" style="margin-bottom:12px">
+  <h3>Mix di attività di ogni impresa</h3>
+  <div class="sub" style="margin:2px 0 8px;max-width:85ch">Ogni riga è un'impresa: più la cella è scura, più quel tipo di attività pesa sul totale di quell'impresa. Comprende lavori aperti e fermi. Clic sul nome per vedere il dettaglio qui sotto.</div>
+  <div class="tw"><table class="mx" id="mx"></table></div>
+</section>
+<div class="qbar">
+  <label for="qImp2" style="font:600 15px var(--f-d)">Dettaglio impresa</label>
+  <select id="qImp2" aria-label="Impresa da analizzare"></select>
+  <span class="sub" id="qImp2s"></span>
+</div>
+<div class="qg">
+  <section class="box qc"><h3>Tipo attività</h3><div class="lg sub"><span><i class="c1"></i>da assegnare</span><span><i class="c2"></i>in carico</span><span><i class="cg"></i>fermo in pending</span></div><div id="gI1"></div></section>
+  <section class="box qc"><h3>Chi ci sta lavorando</h3><div class="lg sub"><span><i class="c1"></i>lavorabile</span><span><i class="cg"></i>fermo in pending</span></div><div id="gI2"></div></section>
+  <section class="box qc"><h3>Centrale</h3><div class="lg sub"><span><i class="c1"></i>da assegnare</span><span><i class="c2"></i>in carico</span><span><i class="cg"></i>fermo in pending</span></div><div id="gI3"></div></section>
+  <section class="box qc"><h3>Motivo dei fermi</h3><div class="lg sub"><span><i class="c1"></i>nei tempi</span><span><i class="cc"></i>oltre i giorni previsti</span><span><i class="cg"></i>senza scadenza</span></div><div id="gI4"></div></section>
+</div>
+<h2 class="qh">Lavori fermi</h2>
+<div class="qg">
+  <section class="box qc"><h3>Per tipo di pending</h3><div class="lg sub"><span><i class="c1"></i>fermi</span></div><div id="gF1"></div></section>
+  <section class="box qc"><h3>Per referente del sollecito</h3><div class="lg sub"><span><i class="c1"></i>nei tempi</span><span><i class="cc"></i>oltre i giorni previsti</span><span><i class="cg"></i>senza scadenza</span></div><div id="gF2"></div></section>
+  <section class="box qc"><h3>Da quanto sono fermi</h3><div class="lg sub"><span><i class="c1"></i>giorni da Data Pending ON</span></div><div id="gF4"></div></section>
+</div>
+<p class="sub" style="max-width:80ch">Una card con più etichette di tipo attività o di impresa è contata in ognuna, quindi la somma delle barre può superare il totale in alto. Clic su una barra per aprire l'elenco già filtrato.</p>
+</div>
+
+<div id="vPlan" hidden>
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.tile b{display:block;font:600 24px/1.1 var(--f-d)}
+.tile.warn b{color:var(--warn)}
+</style>
+<section class="tiles" id="tiles" aria-label="Sintesi">
+  <div class="tile"><span class="sub">Card assegnabili</span><b id="tAsg">–</b><span class="sub" id="tAsgH">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Nel piano, da inviare</span><b id="tPlan">–</b><span class="sub" id="tPlanH">&nbsp;</span></div>
+  <div class="tile"><span class="sub">In TO DO con pending attivo</span><b id="tPend">–</b><span class="sub">escluse dall'assegnazione</span></div>
+  <div class="tile" id="tileNoEff"><span class="sub">Assegnabili senza Effort</span><b id="tNoEff">–</b><span class="sub" id="tNoEffH">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Capacità ancora libera</span><b id="tFree">–</b><span class="sub" id="tFreeH">&nbsp;</span></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:12px;align-items:start}
+@media (max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.box>h2{font-size:16px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.filters input,.filters select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 8px;min-width:0;max-width:100%}
+.filters input{flex:1 1 180px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:940px}
+th{font:600 12px var(--f-d);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tr.planned td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+tr.blocked{color:var(--muted)}
+td a{color:inherit;font-weight:500;text-decoration:none;overflow-wrap:anywhere}
+td a:hover{color:var(--accent);text-decoration:underline}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:12px;margin:0 4px 3px 0;white-space:nowrap}
+.pill{display:inline-block;border-radius:10px;padding:1px 9px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--line)}
+.pill.hi{background:var(--crit-soft);border-color:var(--crit);color:var(--crit)}
+.pill.mid{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+td select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 6px;width:190px;max-width:100%}
+tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
+.empty{padding:22px 12px;color:var(--muted);text-align:center}
+</style>
+<div class="grid">
+  <section class="box" aria-label="Card">
+    <div class="filters">
+      <input id="fQ" type="search" placeholder="Cerca nel nome della card" aria-label="Cerca nel nome della card">
+      <select id="fStato" aria-label="Stato"><option value="asg">Assegnabili</option><option value="plan">Nel piano</option><option value="pend">Con pending attivo</option><option value="all">Tutte le card in TO DO</option></select>
+      <select id="fList" aria-label="Lista TO DO"><option value="">Tutte le liste TO DO</option></select>
+      <select id="fImp" aria-label="Impresa"><option value="">Tutte le imprese</option></select>
+      <select id="fTipo" aria-label="Tipo attività"><option value="">Tutti i tipi attività</option></select>
+      <select id="fSort" aria-label="Ordine"><option value="urg">Ordina per urgenza</option><option value="age">Ricevute da più tempo</option><option value="eff">Più ore prima</option><option value="name">Nome</option></select>
     </div>
-    <table>
-      <thead><tr><th>Verifica</th><th>Esito</th><th>Tempo</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <p class="note" id="summary"></p>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Card</th><th>Impresa</th><th>Tipo attività</th><th class="num">Quantità</th><th class="num">Quant. mod.</th><th>Urgenza</th><th class="num">Ore</th><th>Assegna a</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="8" class="empty">Le card compaiono qui appena lette da Trello.</td></tr></tbody>
+      </table>
+    </div>
+    <div class="sub" id="rowsNote" style="padding:8px 12px"></div>
+  </section>
+
+  <style>
+  .people{padding:4px 12px 10px}
+  .p{padding:9px 0;border-bottom:1px solid var(--line)}
+  .p:last-child{border-bottom:0}
+  .p-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+  .p-h b{font:600 14px var(--f-d);letter-spacing:.02em}
+  .bar{display:flex;height:9px;background:var(--bg);border:1px solid var(--line);border-radius:5px;overflow:hidden;margin:5px 0 3px}
+  .bar i{display:block;height:100%}
+  .bar .b1{background:var(--muted)}
+  .bar .b2{background:var(--accent)}
+  .p.over .bar{border-color:var(--crit)}
+  .p.over .p-h span{color:var(--crit);font-weight:600}
+  .legend{display:flex;gap:12px;padding:8px 12px 0}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+  </style>
+  <aside class="box" aria-label="Carico dei collaboratori">
+    <h2>Carico dei collaboratori</h2>
+    <div class="legend sub"><span><i style="background:var(--muted)"></i>già in lista</span><span><i style="background:var(--accent)"></i>dal piano</span></div>
+    <div class="people" id="people"><div class="empty">In attesa dei dati.</div></div>
+  </aside>
+</div>
+
+<style>
+.settings{margin-top:12px}
+.settings summary{cursor:pointer;padding:10px 12px;font:600 16px var(--f-d)}
+.set-body{padding:0 12px 12px}
+.weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:12px}
+.weights label{display:block}
+.weights input[type=range]{width:100%;accent-color:var(--accent)}
+.weights input[type=number]{width:80px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:5px 6px}
+.pc{border-top:1px solid var(--line);padding:10px 0}
+.pc-h{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px}
+.pc-h b{font:600 14px var(--f-d);min-width:110px}
+.pc-h input[type=number]{width:70px;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 6px}
+.pc.off{opacity:.55}
+.tg{border-radius:4px;padding:1px 7px;font-size:12px;margin:0 4px 4px 0;font-weight:400;color:var(--muted);background:transparent}
+.tg[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:500}
+.pc .k{display:inline-block;width:88px;color:var(--muted);font-size:12px;vertical-align:top;padding-top:2px}
+.pc .v{display:inline-block;width:calc(100% - 96px);min-width:200px}
+</style>
+<details class="box settings" id="settings">
+  <summary>Criteri e collaboratori</summary>
+  <div class="set-body">
+    <p class="sub" style="max-width:75ch;margin:0 0 12px">La proposta parte dalle card più urgenti e sceglie per ognuna il collaboratore con il punteggio più alto tra quelli che hanno ancora ore libere. Competenze e clienti sono dedotti dalle card che ogni collaboratore ha già in lista: correggili qui con un clic.</p>
+    <div class="weights">
+      <label>Peso del carico di lavoro: <b id="wLoadV"></b><input type="range" id="wLoad" min="0" max="100" step="5"></label>
+      <label>Peso delle competenze: <b id="wSkillV"></b><input type="range" id="wSkill" min="0" max="100" step="5"></label>
+      <label>Peso del cliente / area: <b id="wAreaV"></b><input type="range" id="wArea" min="0" max="100" step="5"></label>
+      <label>Ore presunte per card senza Effort<br><input type="number" id="defEff" min="0" step="0.5"></label>
+      <label><input type="checkbox" id="onlySkill"> Proponi solo chi ha la competenza sul tipo attività</label>
+    </div>
+    <div id="peopleCfg"><div class="sub">I collaboratori compaiono dopo la lettura delle liste.</div></div>
+    <div class="sub" id="saveNote" style="margin-top:8px">In questa versione criteri e piano si salvano solo su questo browser.</div>
   </div>
-</main>
+</details>
+</div>
+
+<div id="vPend" hidden>
+<section class="tiles" aria-label="Sintesi pending">
+  <div class="tile"><span class="sub">Card con pending attivo</span><b id="pN">–</b><span class="sub" id="pNs">&nbsp;</span></div>
+  <div class="tile" id="pOt"><span class="sub">Oltre i giorni previsti</span><b id="pO">–</b><span class="sub">da sollecitare subito</span></div>
+  <div class="tile"><span class="sub">In scadenza entro domani</span><b id="pS">–</b><span class="sub">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Ore ferme in pending</span><b id="pH">–</b><span class="sub">Effort Attuale delle card bloccate</span></div>
+  <div class="tile"><span class="sub">Attesa più lunga</span><b id="pM">–</b><span class="sub" id="pMs">&nbsp;</span></div>
+</section>
+<section class="box" aria-label="Card in pending">
+  <div class="filters">
+    <input id="pQ" type="search" placeholder="Cerca nel nome della card" aria-label="Cerca nel nome della card">
+    <select id="pStato" aria-label="Stato del sollecito"><option value="">Tutti gli stati</option><option value="over">Oltre i giorni previsti</option><option value="soon">In scadenza entro domani</option><option value="ok">Nei tempi</option><option value="none">Senza giorni previsti</option></select>
+    <select id="pTipo" aria-label="Tipo di pending"><option value="">Tutti i tipi di pending</option></select>
+    <select id="pFocal" aria-label="A chi sollecitare"><option value="">Tutti i referenti</option></select>
+    <select id="pLista" aria-label="Lista o collaboratore"><option value="">Tutte le liste e i collaboratori</option></select>
+    <select id="pDove" aria-label="Dove si trova"><option value="">Tutte le liste</option><option value="todo">Solo liste TO DO</option><option value="tech">Solo liste collaboratore</option></select>
+    <select id="pImp" aria-label="Impresa"><option value="">Tutte le imprese</option></select>
+  </div>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Card</th><th>Lista</th><th>Pending</th><th>Dal</th><th class="num">Giorni</th><th>Previsti</th><th>Stato</th><th>Sollecito</th></tr></thead>
+      <tbody id="pRows"><tr><td colspan="8" class="empty">Le card in pending compaiono qui appena lette da Trello.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="sub" id="pNote" style="padding:8px 12px"></div>
+</section>
+</div>
+
+<div id="vCol" hidden>
+<style>
+.act{padding:6px 0;border-bottom:1px solid var(--line)}
+.act:last-child{border-bottom:0}
+.act b{font-weight:600;overflow-wrap:anywhere}
+.act li{margin:2px 0}
+.act ul{margin:3px 0 0;padding-left:18px}
+</style>
+<div class="qbar">
+  <label for="cWho" style="font:600 15px var(--f-d)">Collaboratore</label>
+  <select id="cWho" aria-label="Collaboratore"><option value="">Tutti i collaboratori</option></select>
+  <span class="sub" id="cWhoS"></span>
+</div>
+<section class="tiles" aria-label="Sintesi del collaboratore">
+  <div class="tile"><span class="sub">Card aperte</span><b id="cN">–</b><span class="sub" id="cNs">&nbsp;</span></div>
+  <div class="tile" id="cHt"><span class="sub">Ore lavorabili</span><b id="cH">–</b><span class="sub" id="cHs">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Ferme in pending</span><b id="cP">–</b><span class="sub" id="cPs">&nbsp;</span></div>
+  <div class="tile" id="cLt"><span class="sub">Scadute</span><b id="cL">–</b><span class="sub" id="cLs">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Con attività oggi</span><b id="cT">–</b><span class="sub" id="cTs">&nbsp;</span></div>
+  <div class="tile" id="cSt"><span class="sub">Senza movimenti da 7+ giorni</span><b id="cS">–</b><span class="sub">aperte e non in pending</span></div>
+</section>
+<div class="qg" style="margin-bottom:12px">
+  <section class="box qc"><h3>Su cosa sta lavorando</h3><div class="lg sub"><span><i class="c1"></i>lavorabile</span><span><i class="cg"></i>fermo in pending</span></div><div id="gC1"></div></section>
+  <section class="box qc"><h3>Per quali imprese</h3><div class="lg sub"><span><i class="c1"></i>lavorabile</span><span><i class="cg"></i>fermo in pending</span></div><div id="gC2"></div></section>
+  <section class="box qc"><h3>Cosa è successo oggi sulle sue card</h3><div class="sub" id="actP" style="margin:4px 0 8px">Commenti, spostamenti, scadenze e aggiornamenti di oggi sulle card che ora sono nella sua lista. Si legge da Trello a richiesta.</div><button id="actBtn">Leggi le attività di oggi</button> <label class="sub" style="margin-left:8px"><input type="checkbox" id="actAuto"> mostra anche le automazioni</label><div id="actL" style="margin-top:8px;max-height:360px;overflow:auto"></div></section>
+</div>
+<section class="box" aria-label="Card del collaboratore">
+  <div class="filters">
+    <input id="cQ" type="search" placeholder="Cerca nel nome della card" aria-label="Cerca nel nome della card">
+    <select id="cStato" aria-label="Stato"><option value="">Tutte le aperte</option><option value="work">Lavorabili</option><option value="pend">In pending</option><option value="late">Scadute</option><option value="today">Con attività oggi</option><option value="stale">Senza movimenti da 7+ giorni</option><option value="noeff">Senza Effort</option><option value="done">Completate ancora in lista</option></select>
+    <select id="cImp" aria-label="Impresa"><option value="">Tutte le imprese</option></select>
+    <select id="cTipo" aria-label="Tipo attività"><option value="">Tutti i tipi attività</option></select>
+    <select id="cSort" aria-label="Ordine"><option value="due">Ordina per scadenza</option><option value="urg">Urgenza</option><option value="last">Attività più recente</option><option value="old">Ferme da più tempo</option><option value="eff">Più ore prima</option><option value="name">Nome</option></select>
+  </div>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Card</th><th>Impresa</th><th>Tipo attività</th><th>Stato</th><th class="num">Avanz.</th><th class="num">Ore</th><th>Inizio</th><th>Scadenza</th><th>Ultima attività</th></tr></thead>
+      <tbody id="cRows"><tr><td colspan="9" class="empty">Le card compaiono qui appena lette da Trello.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="sub" id="cNote" style="padding:8px 12px"></div>
+</section>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.dlg{background:var(--panel);border:1px solid var(--line);border-radius:10px;max-width:640px;width:100%;max-height:86vh;display:flex;flex-direction:column}
+.dlg h2{font-size:18px;padding:14px 16px 6px}
+.dlg .body{padding:0 16px;overflow:auto}
+.dlg .foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px}
+.grp{font:600 13px var(--f-d);margin:10px 0 2px}
+.sc{display:grid;grid-template-columns:minmax(0,1fr) 52px 150px 150px;gap:4px 10px;padding:5px 0;border-bottom:1px solid var(--line);align-items:baseline}
+.sc span:first-child{overflow-wrap:anywhere}
+.sc .chg{color:var(--accent);font-weight:600}
+.sc.hd{font:600 12px var(--f-d);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+@media (max-width:640px){.sc{grid-template-columns:minmax(0,1fr) 44px}.sc span:nth-child(n+3){grid-column:1/-1}}
+</style>
+<div class="ov" id="ovS" hidden>
+  <div class="dlg" style="max-width:860px" role="dialog" aria-modal="true" aria-labelledby="scT">
+    <h2 id="scT">Calendario attualizzato a oggi</h2>
+    <div class="body"><p class="sub" id="scP"></p><div id="scL"></div></div>
+    <div class="foot"><button id="scNo">Chiudi</button></div>
+  </div>
+</div>
+</div>
 
 <script>
-(function () {
-  'use strict';
+"use strict";
+/* ---------- configurazione ---------- */
+const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
+const APP_NAME="Dashboard Pianificazione";
+const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
+const API="https://api.trello.com/1";
+const STORE_KEY="pianificazione.trello.token";
+const SCOPE="read",EXPIRY="30days";
+const EXCL=["monitoraggio","pianificazione","pending","hot topics","the checklist","archiviato"];
+const NOT_TIPO=new Set(["green","green_light","black_light","pink_dark","black","black_dark"]);
+const DEF_CFG={w:{load:40,skill:35,area:25},defEff:1,onlySkill:true,people:{}};
+const S={lists:[],todo:[],tech:[],cards:new Map(),opt:{},cf:{},members:{},plan:{},cfg:JSON.parse(JSON.stringify(DEF_CFG)),
+  filters:{q:"",stato:"asg",list:"",imp:"",tipo:"",sort:"urg"},busy:false,loaded:false,loadedAt:null,d:null,me:null};
 
-  // --- Configurazione -------------------------------------------------------
-  var API_KEY   = '3c57652cc8ede0762ccd73be3db3b8f4';   // chiave pubblica dell'app "Dashboard Pianificazione"
-  var APP_NAME  = 'Dashboard Pianificazione';
-  var BOARD     = 'jIAoPknN';                           // bacheca "Lavori In Corso"
-  var API       = 'https://api.trello.com/1';
-  var STORE_KEY = 'pianificazione.trello.token';
-  var SCOPE     = 'read';
-  var EXPIRY    = '1day';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const nf=new Intl.NumberFormat("it-IT",{maximumFractionDigits:1});
+const h=n=>nf.format(n)+" h";
+const num=v=>{if(v==null||v==="")return null;const n=typeof v==="number"?v:parseFloat(v);return isFinite(n)?n:null};
+const dfmt=new Intl.DateTimeFormat("it-IT",{day:"numeric",month:"short"});
+const tfmt=new Intl.DateTimeFormat("it-IT",{hour:"2-digit",minute:"2-digit"});
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const arr=x=>Array.isArray(x)?x:[];
 
-  // --- Accesso (modulo isolato: sostituibile con OAuth 2.0) -----------------
-  var auth = {
-    token: null,
-    load: function () {
-      var m = /[#&]token=([0-9a-zA-Z]+)/.exec(location.hash);
-      if (m) {
-        this.save(m[1]);
-        history.replaceState(null, '', location.pathname + location.search);
-      } else if (/[#&]error=/.test(location.hash)) {
-        history.replaceState(null, '', location.pathname + location.search);
-      } else {
-        try { this.token = localStorage.getItem(STORE_KEY); } catch (e) { this.token = null; }
-      }
-      return this.token;
-    },
-    save: function (t) {
-      this.token = t;
-      try { localStorage.setItem(STORE_KEY, t); } catch (e) { /* resta in memoria */ }
-    },
-    clear: function () {
-      this.token = null;
-      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
-    },
-    login: function () {
-      var q = new URLSearchParams({
-        expiration: EXPIRY, scope: SCOPE, response_type: 'token',
-        key: API_KEY, name: APP_NAME,
-        callback_method: 'fragment',
-        return_url: location.origin + location.pathname
-      });
-      location.assign('https://trello.com/1/authorize?' + q.toString());
-    }
-  };
+/* ---------- accesso (modulo isolato: sostituibile con OAuth 2.0) ---------- */
+const auth={
+  token:null,
+  load(){
+    const m=/[#&]token=([0-9a-zA-Z]+)/.exec(location.hash);
+    if(m){this.save(m[1]);history.replaceState(null,"",location.pathname+location.search)}
+    else{if(/[#&]error=/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);
+      try{this.token=localStorage.getItem(STORE_KEY)}catch(e){this.token=null}}
+    return this.token},
+  save(t){this.token=t;try{localStorage.setItem(STORE_KEY,t)}catch(e){}},
+  clear(){this.token=null;try{localStorage.removeItem(STORE_KEY)}catch(e){}},
+  login(){const q=new URLSearchParams({expiration:EXPIRY,scope:SCOPE,response_type:"token",key:API_KEY,name:APP_NAME,callback_method:"fragment",return_url:location.origin+location.pathname});
+    location.assign("https://trello.com/1/authorize?"+q.toString())}
+};
 
-  // --- Chiamate API ---------------------------------------------------------
-  // Prima prova con le credenziali nell'intestazione; se il browser la rifiuta
-  // (CORS), ripiega sui parametri nell'indirizzo e lo segnala.
-  var transport = null; // 'header' | 'query'
+/* ---------- chiamate a Trello ---------- */
+async function api(path,params){
+  const qs=new URLSearchParams(params||{}).toString(),url=API+path+(qs?"?"+qs:"");
+  for(let n=0;;n++){
+    let r;
+    try{r=await fetch(url,{headers:{Authorization:'OAuth oauth_consumer_key="'+API_KEY+'", oauth_token="'+auth.token+'"'}})}
+    catch(e){if(n<2){await sleep(1500*(n+1));continue}const x=new Error("Trello non è raggiungibile. Controlla la connessione e riprova.");x.code="net";throw x}
+    if(r.status===429&&n<5){const w=Math.min(Math.max(parseFloat(r.headers.get("Retry-After"))||10,2),60);
+      setStatus("Trello ha chiesto una pausa per le troppe richieste: riprendo da solo tra circa "+Math.round(w)+" secondi.");await sleep(w*1000+500);continue}
+    if(r.status===401){const x=new Error("L'accesso a Trello è scaduto o è stato revocato. Accedi di nuovo.");x.code=401;throw x}
+    if(r.status===403||r.status===404){const x=new Error("Il tuo account Trello non ha accesso alla bacheca Lavori In Corso.");x.code=r.status;throw x}
+    if(!r.ok){const x=new Error("Trello ha risposto con un errore ("+r.status+"). Riprova tra poco.");x.code=r.status;throw x}
+    return r.json()}
+}
+function setStatus(t,o){o=o||{};$("statusTxt").textContent=t;$("status").classList.toggle("err",!!o.err)}
 
-  function call(path, params) {
-    var qs = new URLSearchParams(params || {});
-    function viaHeader() {
-      return fetch(API + path + (qs.toString() ? '?' + qs : ''), {
-        headers: { Authorization: 'OAuth oauth_consumer_key="' + API_KEY + '", oauth_token="' + auth.token + '"' }
-      });
-    }
-    function viaQuery() {
-      var q2 = new URLSearchParams(qs); q2.set('key', API_KEY); q2.set('token', auth.token);
-      return fetch(API + path + '?' + q2);
-    }
-    var p;
-    if (transport === 'query') p = viaQuery();
-    else p = viaHeader().then(function (r) { transport = 'header'; return r; },
-                              function () { transport = 'query'; return viaQuery(); });
-    return p.then(function (r) {
-      if (r.status === 401) { var e = new Error('Accesso scaduto o revocato'); e.code = 401; throw e; }
-      if (!r.ok) { var e2 = new Error('Trello ha risposto ' + r.status); e2.code = r.status; throw e2; }
-      return r.json();
-    });
-  }
+/* ---------- lettura da Trello ---------- */
+function parseItems(items){
+  const f={};
+  for(const it of arr(items)){const d=S.cf[it.idCustomField];if(!d)continue;const v=it.value||{};
+    if(it.idValue)f[d.name]=S.opt[it.idValue]??String(it.idValue);
+    else if(v.number!=null)f[d.name]=num(v.number);
+    else if(v.date!=null)f[d.name]=v.date;
+    else if(v.checked!=null)f[d.name]=String(v.checked)==="true";
+    else if(v.text!=null)f[d.name]=String(v.text)}
+  return f;
+}
+function mkCard(r,l,kind){
+  const labels=arr(r.labels).map(x=>({n:String(x.name||"").trim(),c:x.color||""})).filter(x=>x.n);
+  const pick=f=>labels.filter(f).map(x=>x.n);
+  const m=/\[([^\]]+)\]/.exec(r.name||"");
+  return{oid:r.id,id:r.id,name:r.name||"(senza nome)",url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",kind,list:l.oid,listName:l.name,
+    complete:!!r.dueComplete,due:r.due||null,start:r.start||null,last:r.dateLastActivity||"",
+    imp:pick(x=>x.c==="green"),cen:pick(x=>x.c==="green_light"),rif:pick(x=>x.c==="black_light")[0]||(m?m[1]:""),
+    tipi:pick(x=>!NOT_TIPO.has(x.c)),mem:arr(r.idMembers).map(id=>S.members[id]||"").filter(Boolean),f:parseItems(r.customFieldItems),err:false};
+}
+async function loadAll(){
+  if(S.busy)return;S.busy=true;$("bRefresh").disabled=true;
+  const t0=performance.now();
+  try{
+    setStatus("Leggo liste, campi e card dalla bacheca…");
+    const[lists,cfs,members,raw]=await Promise.all([
+      api("/boards/"+BOARD+"/lists",{filter:"open",fields:"name"}),
+      api("/boards/"+BOARD+"/customFields"),
+      api("/boards/"+BOARD+"/members",{fields:"fullName"}),
+      api("/boards/"+BOARD+"/cards",{filter:"open",fields:"name,idList,due,dueComplete,start,dateLastActivity,labels,idMembers,shortUrl",customFieldItems:"true"})]);
+    S.cf={};S.opt={};for(const c of arr(cfs)){S.cf[c.id]={name:String(c.name||"").trim(),type:c.type};for(const o of arr(c.options))S.opt[o.id]=String((o.value&&o.value.text)??"")}
+    S.members={};for(const m of arr(members))S.members[m.id]=String(m.fullName||"");
+    S.lists=lists;S.todo=[];S.tech=[];const byId={};
+    for(const l of arr(lists)){const n=String(l.name||"").trim();if(!n||EXCL.includes(n.toLowerCase())||/^done/i.test(n))continue;
+      const o={oid:l.id,id:l.id,name:n},kind=/^to do/i.test(n)?"todo":"tech";(kind==="todo"?S.todo:S.tech).push(o);byId[l.id]=[o,kind]}
+    const cards=new Map();
+    for(const r of arr(raw)){const x=byId[r.idList];if(!x)continue;const k=mkCard(r,x[0],x[1]);cards.set(k.oid,k)}
+    S.cards=cards;S.loaded=true;S.loadedAt=new Date();S.nRaw=arr(raw).length;S.nCf=arr(cfs).length;S.actAll=null;S.act={};
+    for(const k of Object.keys(S.plan)){const c=cards.get(k);if(!c||c.kind!=="todo"||!S.tech.some(p=>p.oid===S.plan[k]))delete S.plan[k]}
+    savePlan();fillFilters();renderCfg();renderAll(true);
+    setStatus("Dati allineati a Trello in "+((performance.now()-t0)/1000).toFixed(1)+" secondi. Il piano che componi qui resta su questo browser: in questa versione la pagina non scrive su Trello.");
+  }catch(e){
+    if(e&&e.code===401){auth.clear();showLogin(e.message);return}
+    setStatus(e&&e.code?e.message:"La pagina non è riuscita a interpretare la risposta di Trello ("+String(e&&e.message||e).slice(0,120)+"). Segnalalo in chat.",{err:true});console.error(e)}
+  finally{S.busy=false;$("bRefresh").disabled=false}
+}
 
-  // --- Interfaccia ----------------------------------------------------------
-  function $(id) { return document.getElementById(id); }
-  function show(id, on) { $(id).hidden = !on; }
+/* ---------- calcoli ---------- */
+const pendingOn=c=>{const f=c.f;if(!f||!f["Pending"])return false;const off=f["Data Pending OFF"],on=f["Data Pending ON"];return!(off&&(!on||new Date(off)>=new Date(on)))};
+const eff=c=>{const f=c.f||{};const a=num(f["Effort Attuale"]);return a!=null?a:num(f["Effort"])};
+const effH=c=>{const e=eff(c);return e==null?S.cfg.defEff:e};
+const assignable=c=>c.kind==="todo"&&!c.complete&&!!c.f&&!pendingOn(c);
+function urg(c){const f=c.f||{},P={Highest:100,High:75,Medium:50,Low:25,Lowest:10},now=Date.now();
+  let s=(P[f["Priority"]]??40)*.5;
+  if(c.due){const d=(new Date(c.due)-now)/864e5;s+=d<0?40:d<=2?30:d<=7?15:0}
+  const r=f["Data Ricezione"];if(r){s+=Math.min(Math.max(0,(now-new Date(r))/864e5),60)/60*30}
+  return Math.min(100,Math.round(s))}
+const pc=oid=>{const c=S.cfg.people[oid]||{};return{on:c.on!==false,cap:num(c.cap)??40,skills:c.skills||{},areas:c.areas||{}}};
+function compute(){
+  const d={load:{},pend:{},n:{},planH:{},planN:{},hist:{}};
+  for(const p of S.tech){d.load[p.oid]=0;d.pend[p.oid]=0;d.n[p.oid]=0;d.planH[p.oid]=0;d.planN[p.oid]=0;d.hist[p.oid]={t:{},a:{}}}
+  for(const c of S.cards.values()){
+    if(c.kind==="tech"&&d.hist[c.list]){const hh=d.hist[c.list];for(const t of c.tipi)hh.t[t]=(hh.t[t]||0)+1;for(const a of c.imp)hh.a[a]=(hh.a[a]||0)+1;
+      if(!c.complete){d.n[c.list]++;if(pendingOn(c))d.pend[c.list]+=effH(c);else d.load[c.list]+=effH(c)}}
+    const to=S.plan[c.oid];if(to&&d.planH[to]!=null){d.planH[to]+=effH(c);d.planN[to]++}}
+  S.d=d;return d;
+}
+const hasSkill=(p,t)=>{const o=pc(p.oid).skills[t];return o!=null?o:!!(S.d.hist[p.oid].t[t])};
+const hasArea=(p,a)=>{const o=pc(p.oid).areas[a];return o!=null?o:!!(S.d.hist[p.oid].a[a])};
+function score(c,p){
+  const w=S.cfg.w,tot=(w.load+w.skill+w.area)||1,cfg=pc(p.oid),e=effH(c);
+  const sk=c.tipi.length?(c.tipi.some(t=>hasSkill(p,t))?1:0):.5;
+  const ar=c.imp.length?(c.imp.some(a=>hasArea(p,a))?1:0):.5;
+  const used=S.d.load[p.oid]+S.d.planH[p.oid]-(S.plan[c.oid]===p.oid?e:0);
+  const free=cfg.cap>0?Math.max(0,1-used/cfg.cap):0;
+  return{s:Math.round((w.load*free+w.skill*sk+w.area*ar)/tot*100),fits:used+e<=cfg.cap,sk};
+}
+function propose(){
+  compute();
+  const todo=[...S.cards.values()].filter(c=>assignable(c)&&!S.plan[c.oid]).sort((a,b)=>urg(b)-urg(a));
+  const ppl=S.tech.filter(p=>pc(p.oid).on);let placed=0;
+  for(const c of todo){let best=null,bs=-1;
+    for(const p of ppl){const r=score(c,p);if(!r.fits)continue;if(S.cfg.onlySkill&&c.tipi.length&&r.sk===0)continue;if(r.s>bs){bs=r.s;best=p}}
+    if(best){S.plan[c.oid]=best.oid;S.d.planH[best.oid]+=effH(c);S.d.planN[best.oid]++;placed++}}
+  savePlan();renderAll(true);
+  const left=todo.length-placed;
+  setStatus(placed+" card aggiunte al piano."+(left?" "+left+" restano senza proposta: nessun collaboratore attivo ha la competenza e le ore libere. Puoi assegnarle a mano o cambiare i criteri.":""));
+}
 
-  function addRow(label) {
-    var tr = document.createElement('tr');
-    ['', '', ''].forEach(function () { tr.appendChild(document.createElement('td')); });
-    tr.children[0].textContent = label;
-    tr.children[1].textContent = '…';
-    tr.children[2].className = 'num';
-    $('rows').appendChild(tr);
-    return tr;
-  }
-  function setRow(tr, text, cls, ms) {
-    tr.children[1].textContent = text;
-    tr.children[1].className = cls || '';
-    tr.children[2].textContent = (ms == null) ? '' : (ms / 1000).toFixed(2) + ' s';
-  }
+/* ---------- disegno ---------- */
+function renderAll(force){
+  if(!S.loaded)return;compute();renderTiles();renderPeople();renderPend();renderQuad();renderCol();
+  const a=document.activeElement;if(force||!(a&&a.classList&&a.classList.contains("asg")))renderRows();
+  const np=Object.keys(S.plan).length;
+  $("bPush").textContent=np?"Invia a Trello ("+np+")":"Invia a Trello";
+  $("bClear").disabled=!np;$("bSched").disabled=false;$("bPropose").disabled=false;
+  $("fresh").textContent="Letto da Trello alle "+tfmt.format(S.loadedAt)+" · "+S.todo.length+" liste TO DO, "+S.tech.length+" liste collaboratore · "+S.cards.size+" card considerate su "+S.nRaw+" aperte nella bacheca";
+}
+function renderTiles(){
+  const cs=[...S.cards.values()],asg=cs.filter(assignable);
+  $("tAsg").textContent=asg.length;$("tAsgH").textContent=h(asg.reduce((s,c)=>s+effH(c),0))+" stimate";
+  const pl=cs.filter(c=>S.plan[c.oid]);$("tPlan").textContent=pl.length;$("tPlanH").textContent=h(pl.reduce((s,c)=>s+effH(c),0));
+  $("tPend").textContent=cs.filter(c=>c.kind==="todo"&&!c.complete&&pendingOn(c)).length;
+  const ne=asg.filter(c=>eff(c)==null).length;$("tNoEff").textContent=ne;$("tNoEffH").textContent=ne?"contate "+h(S.cfg.defEff)+" ciascuna":"tutte stimate";
+  $("tileNoEff").classList.toggle("warn",ne>0);
+  let free=0,over=0;for(const p of S.tech){const c=pc(p.oid);if(!c.on)continue;const u=S.d.load[p.oid]+S.d.planH[p.oid];if(u>c.cap)over++;else free+=c.cap-u}
+  $("tFree").textContent=h(free);$("tFreeH").textContent=over?over+" collaboratori oltre le ore disponibili":"nessuno oltre le ore disponibili";
+}
+function filtered(){
+  const F=S.filters,q=F.q.trim().toLowerCase();
+  let cs=[...S.cards.values()].filter(c=>c.kind==="todo"&&!c.complete);
+  if(F.stato==="asg")cs=cs.filter(c=>!c.f||assignable(c));
+  else if(F.stato==="plan")cs=cs.filter(c=>S.plan[c.oid]);
+  else if(F.stato==="pend")cs=cs.filter(pendingOn);
+  if(F.list)cs=cs.filter(c=>c.list===F.list);
+  if(F.imp)cs=cs.filter(c=>c.imp.includes(F.imp));
+  if(F.tipo)cs=cs.filter(c=>c.tipi.includes(F.tipo));
+  if(q)cs=cs.filter(c=>c.name.toLowerCase().includes(q));
+  const age=c=>{const r=c.f&&c.f["Data Ricezione"];return r?new Date(r).getTime():Infinity};
+  if(F.sort==="urg")cs.sort((a,b)=>urg(b)-urg(a));
+  else if(F.sort==="age")cs.sort((a,b)=>age(a)-age(b));
+  else if(F.sort==="eff")cs.sort((a,b)=>effH(b)-effH(a));
+  else cs.sort((a,b)=>a.name.localeCompare(b.name,"it"));
+  return cs;
+}
+function optsHtml(c){
+  const cur=S.plan[c.oid]||"";
+  const ps=S.tech.filter(p=>pc(p.oid).on||p.oid===cur).map(p=>({p,r:score(c,p)})).sort((a,b)=>b.r.s-a.r.s);
+  return'<option value="">Non assegnata</option>'+ps.map(x=>'<option value="'+esc(x.p.oid)+'"'+(x.p.oid===cur?" selected":"")+">"+esc(x.p.name)+" · "+x.r.s+(x.r.fits?"":" · oltre le ore")+"</option>").join("");
+}
+function rowHtml(c){
+  const f=c.f||{},u=urg(c),ok=assignable(c),pend=pendingOn(c),e=eff(c);
+  const sub=[c.listName,c.rif&&"rif. "+c.rif,c.cen.length&&"centrale "+c.cen.join(", "),f["Cod. NTW"]&&"NTW "+f["Cod. NTW"]].filter(Boolean).join(" · ");
+  const r=f["Data Ricezione"],bits=[];
+  if(f["Priority"])bits.push("priorità "+f["Priority"]);
+  if(r)bits.push("ricevuta "+Math.max(0,Math.round((Date.now()-new Date(r))/864e5))+" gg fa");
+  if(c.due)bits.push("scade "+dfmt.format(new Date(c.due)));
+  let last;
+  if(pend)last='<span class="pill mid">Pending: '+esc(f["Pending"])+"</span>";
+  else last='<select class="asg" data-card="'+esc(c.oid)+'" aria-label="Assegna a">'+optsHtml(c)+"</select>";
+  return'<tr data-id="'+esc(c.oid)+'" class="'+(S.plan[c.oid]?"planned ":"")+(ok?"":"blocked")+'"><td>'+
+    (c.url?'<a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.name)+"</a>":"<b>"+esc(c.name)+"</b>")+'<div class="sub">'+esc(sub)+"</div></td><td>"+
+    c.imp.map(x=>'<span class="chip">'+esc(x)+"</span>").join("")+"</td><td>"+
+    c.tipi.map(x=>'<span class="chip">'+esc(x)+"</span>").join("")+(f["Tipologia NTW"]?'<div class="sub">'+esc(f["Tipologia NTW"])+"</div>":"")+'</td><td class="num">'+
+    (num(f["Quantità"])!=null?nf.format(num(f["Quantità"])):"")+(num(f["Metri"])!=null?'<div class="sub">'+nf.format(num(f["Metri"]))+" m</div>":"")+'</td><td class="num">'+
+    (num(f["Quant.Mod."])!=null?nf.format(num(f["Quant.Mod."])):"")+(f["Modifiche"]?'<div class="sub">'+esc(f["Modifiche"])+"</div>":"")+"</td><td>"+
+    '<span class="pill '+(u>=60?"hi":u>=35?"mid":"")+'">'+(u>=60?"Alta":u>=35?"Media":"Bassa")+'</span><div class="sub">'+esc(bits.join(" · "))+'</div></td><td class="num">'+
+    (e==null?'<span class="sub" title="Effort non compilato">'+nf.format(S.cfg.defEff)+" ?</span>":nf.format(e))+"</td><td>"+last+"</td></tr>";
+}
+function renderRows(){
+  const cs=filtered(),MAX=400;
+  $("rows").innerHTML=cs.length?cs.slice(0,MAX).map(rowHtml).join(""):'<tr><td colspan="8" class="empty">Nessuna card corrisponde ai filtri scelti.</td></tr>';
+  $("rowsNote").textContent=cs.length>MAX?"Mostrate le prime "+MAX+" di "+cs.length+" card. Restringi con i filtri per vedere le altre.":cs.length+" card. Il numero accanto a ogni nome è il punteggio di abbinamento da 0 a 100.";
+}
+function refreshOpts(){for(const s of document.querySelectorAll("select.asg")){const c=S.cards.get(s.dataset.card);if(c)s.innerHTML=optsHtml(c)}}
+function renderPeople(){
+  const ps=S.tech.filter(p=>pc(p.oid).on).map(p=>{const c=pc(p.oid),l=S.d.load[p.oid],pl=S.d.planH[p.oid];return{p,c,l,pl,u:l+pl}}).sort((a,b)=>(b.u/(b.c.cap||1))-(a.u/(a.c.cap||1)));
+  $("people").innerHTML=ps.length?ps.map(x=>{const sc=Math.max(x.c.cap,x.u,1),bits=[S.d.n[x.p.oid]+" card in lista"];
+    if(x.pl)bits.push("+ "+h(x.pl)+" dal piano ("+S.d.planN[x.p.oid]+" card)");if(S.d.pend[x.p.oid])bits.push(h(S.d.pend[x.p.oid])+" ferme in pending");
+    return'<div class="p'+(x.u>x.c.cap?" over":"")+'"><div class="p-h"><b>'+esc(x.p.name)+"</b><span>"+nf.format(x.u)+" / "+h(x.c.cap)+'</span></div><div class="bar"><i class="b1" style="width:'+(x.l/sc*100).toFixed(1)+'%"></i><i class="b2" style="width:'+(x.pl/sc*100).toFixed(1)+'%"></i></div><div class="sub">'+esc(bits.join(" · "))+"</div></div>"}).join(""):'<div class="empty">Nessun collaboratore attivo.</div>';
+}
+function fillFilters(){
+  const set=(id,first,items)=>{const el=$(id),v=el.value;el.innerHTML='<option value="">'+esc(first)+"</option>"+items.map(x=>'<option value="'+esc(x[0])+'">'+esc(x[1])+"</option>").join("");el.value=v;if(el.value!==v)el.value=""};
+  const cs=[...S.cards.values()].filter(c=>c.kind==="todo");
+  const uniq=k=>[...new Set(cs.flatMap(c=>c[k]))].sort((a,b)=>a.localeCompare(b,"it")).map(x=>[x,x]);
+  set("fList","Tutte le liste TO DO",S.todo.map(l=>[l.oid,l.name]));set("fImp","Tutte le imprese",uniq("imp"));set("fTipo","Tutti i tipi attività",uniq("tipi"));
+  S.filters.list=$("fList").value;S.filters.imp=$("fImp").value;S.filters.tipo=$("fTipo").value;
+}
+function renderCfg(){
+  compute();const w=S.cfg.w;
+  $("wLoad").value=w.load;$("wSkill").value=w.skill;$("wArea").value=w.area;$("wLoadV").textContent=w.load;$("wSkillV").textContent=w.skill;$("wAreaV").textContent=w.area;
+  $("defEff").value=S.cfg.defEff;$("onlySkill").checked=!!S.cfg.onlySkill;
+  const cs=[...S.cards.values()],U=k=>[...new Set(cs.flatMap(c=>c[k]))].sort((a,b)=>a.localeCompare(b,"it"));
+  const tipi=U("tipi"),imps=U("imp");
+  $("peopleCfg").innerHTML=S.tech.map(p=>{const c=pc(p.oid),id=esc(p.oid);
+    const tg=(kind,list,fn)=>list.map(x=>'<button type="button" class="tg" data-p="'+id+'" data-k="'+kind+'" data-v="'+esc(x)+'" aria-pressed="'+(fn(p,x)?"true":"false")+'">'+esc(x)+"</button>").join("");
+    return'<div class="pc'+(c.on?"":" off")+'" data-p="'+id+'"><div class="pc-h"><label><input type="checkbox" class="pOn" data-p="'+id+'"'+(c.on?" checked":"")+"> <b>"+esc(p.name)+'</b></label><label class="sub">ore disponibili <input type="number" class="pCap" data-p="'+id+'" min="0" step="1" value="'+esc(c.cap)+'"></label></div>'+
+      '<div><span class="k">Competenze</span><span class="v">'+tg("skills",tipi,hasSkill)+'</span></div><div><span class="k">Clienti / aree</span><span class="v">'+tg("areas",imps,hasArea)+"</span></div></div>"}).join("")||'<div class="sub">Nessuna lista collaboratore trovata.</div>';
+}
 
-  function step(label, fn) {
-    var tr = addRow(label), t0 = performance.now();
-    return fn().then(function (text) {
-      setRow(tr, text, 'ok', performance.now() - t0); return true;
-    }, function (err) {
-      setRow(tr, err.message || 'Errore di rete', 'bad', performance.now() - t0);
-      if (err.code === 401) throw err;
-      return false;
-    });
-  }
+/* ---------- calendario: attualizza a oggi ---------- */
+const DAY_H=8;
+function easterMon(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),hh=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-hh-k)%7,m=Math.floor((a+11*hh+22*l)/451),mo=Math.floor((hh+l-7*m+114)/31),da=((hh+l-7*m+114)%31)+1;const t=new Date(y,mo-1,da+1);return t.getMonth()+"-"+t.getDate()}
+const FEST=new Set(["0-1","0-6","3-25","4-1","5-2","7-15","10-1","11-8","11-25","11-26"]);
+const isWork=d=>{const w=d.getDay(),k=d.getMonth()+"-"+d.getDate();return w!==0&&w!==6&&!FEST.has(k)&&k!==easterMon(d.getFullYear())};
+const nextWork=d=>{const n=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);while(!isWork(n))n.setDate(n.getDate()+1);return n};
+const sameDay=(iso,d)=>{if(!iso)return false;const x=new Date(iso);return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth()&&x.getDate()===d.getDate()};
+const dlong=new Intl.DateTimeFormat("it-IT",{weekday:"short",day:"numeric",month:"short"});
+function buildSchedule(){
+  compute();const out=[];let t0=new Date();t0=new Date(t0.getFullYear(),t0.getMonth(),t0.getDate());if(!isWork(t0))t0=nextWork(t0);
+  for(const p of S.tech){if(!pc(p.oid).on)continue;
+    const cs=[...S.cards.values()].filter(c=>c.kind==="tech"&&c.list===p.oid&&!c.complete&&c.f&&!pendingOn(c)).sort((a,b)=>urg(b)-urg(a));
+    let day=new Date(t0),used=0;const items=[];
+    for(const c of cs){let rem=effH(c);
+      if(used>=DAY_H){day=nextWork(day);used=0}
+      const st=new Date(day);
+      while(rem>DAY_H-used+1e-9){rem-=DAY_H-used;day=nextWork(day);used=0}
+      used+=rem;const du=new Date(day);
+      const startIso=new Date(st.getFullYear(),st.getMonth(),st.getDate(),8,0,0).toISOString(),dueIso=new Date(du.getFullYear(),du.getMonth(),du.getDate(),23,59,59).toISOString();
+      items.push({c,h:effH(c),noEff:eff(c)==null,st,du,startIso,dueIso,chS:!sameDay(c.start,st),chD:!sameDay(c.due,du)})}
+    if(items.length)out.push({p,items,end:items[items.length-1].du,skip:[...S.cards.values()].filter(c=>c.kind==="tech"&&c.list===p.oid&&!c.complete&&(!c.f||pendingOn(c))).length})}
+  return out;
+}
+function openSchedule(){
+  const sc=buildSchedule(),all=sc.flatMap(g=>g.items),chg=all.filter(x=>x.chS||x.chD);
+  $("scP").textContent=all.length+" attività aperte rimesse in fila da oggi, per urgenza, con al massimo "+DAY_H+" ore al giorno e solo nei giorni lavorativi. "+chg.length+" cambierebbero data di inizio o scadenza (in colore). Le card con pending attivo restano fuori. Questa è un'anteprima: in questa versione la pagina non scrive le date su Trello.";
+  $("scL").innerHTML=sc.map(g=>'<div class="grp">'+esc(g.p.name)+" · "+g.items.length+" attività, "+esc(h(g.items.reduce((s,x)=>s+x.h,0)))+" · fine prevista "+esc(dlong.format(g.end))+(g.skip?" · "+g.skip+" escluse":"")+'</div><div class="sc hd"><span>Card</span><span class="num">Ore</span><span>Inizio</span><span>Scadenza</span></div>'+
+    g.items.map(x=>'<div class="sc"><span>'+esc(x.c.name)+'</span><span class="num">'+nf.format(x.h)+(x.noEff?" ?":"")+'</span><span class="'+(x.chS?"chg":"")+'">'+esc(dlong.format(x.st))+(x.chS?'<span class="sub"> (era '+esc(x.c.start?dfmt.format(new Date(x.c.start)):"vuota")+")</span>":"")+'</span><span class="'+(x.chD?"chg":"")+'">'+esc(dlong.format(x.du))+(x.chD?'<span class="sub"> (era '+esc(x.c.due?dfmt.format(new Date(x.c.due)):"vuota")+")</span>":"")+"</span></div>").join("")).join("")||'<div class="empty">Nessuna attività aperta da mettere in calendario.</div>';
+  $("ovS").hidden=false;$("scNo").focus();
+}
 
-  function run() {
-    $('rows').textContent = '';
-    $('summary').textContent = '';
-    $('btn-run').disabled = true;
-    var t0 = performance.now(), okAll = true;
-    function track(ok) { okAll = okAll && ok; }
+/* ---------- vista quadro ---------- */
+S.unit="h";
+function bars(id,rows,cls,opt){
+  opt=opt||{};const el=$(id),fmt=v=>S.unit==="h"?h(v):nf.format(v);
+  rows=rows.filter(r=>r.v.reduce((a,b)=>a+b,0)>0||r.cap);
+  const MAXR=opt.all?99:12;
+  if(rows.length>MAXR){const rest=rows.slice(MAXR-1),o={l:"Altri ("+rest.length+" voci)",v:cls.map((_,i)=>rest.reduce((s,r)=>s+r.v[i],0))};rows=rows.slice(0,MAXR-1).concat([o])}
+  const mx=Math.max(1e-9,...rows.map(r=>Math.max(r.v.reduce((a,b)=>a+b,0),r.cap||0)));
+  el.innerHTML=rows.length?rows.map(r=>{const tot=r.v.reduce((a,b)=>a+b,0),tip=r.l+": "+cls.map((c,i)=>c.n+" "+fmt(r.v[i])).join(", ")+(r.cap?", disponibili "+h(r.cap):"");
+    const inner='<span class="bl">'+esc(r.l)+'</span><span class="bt">'+r.v.map((v,i)=>v>0?'<i class="'+cls[i].c+'" style="width:'+(v/mx*100).toFixed(2)+'%"></i>':"").join("")+(r.cap?'<u style="left:'+(r.cap/mx*100).toFixed(2)+'%"></u>':"")+'</span><span class="bv">'+esc(fmt(tot))+"</span>";
+    return r.k!=null&&opt.go?'<button type="button" class="br" data-k="'+esc(r.k)+'" title="'+esc(tip)+'">'+inner+"</button>":'<div class="br" title="'+esc(tip)+'">'+inner+"</div>"}).join(""):'<div class="empty">Nessun dato da mostrare.</div>';
+  el.onclick=opt.go?e=>{const b=e.target.closest("button.br");if(b)opt.go(b.dataset.k)}:null;
+}
+function renderQuad(){
+  const fi=$("qImp").value,val=c=>S.unit==="h"?effH(c):1;
+  const base=[...S.cards.values()].filter(c=>!c.complete&&c.f);
+  const imps=[...new Set(base.flatMap(c=>c.imp))].sort((a,b)=>a.localeCompare(b,"it")),sel=$("qImp"),sv=sel.value;
+  sel.innerHTML='<option value="">Tutte le imprese</option>'+imps.map(x=>'<option value="'+esc(x)+'">'+esc(x)+"</option>").join("");sel.value=sv;if(sel.value!==sv)sel.value="";
+  const cs=base.filter(c=>!fi||c.imp.includes(fi)),open=cs.filter(c=>!pendingOn(c)),pend=cs.filter(pendingOn).map(pinf);
+  const sum=a=>a.reduce((s,c)=>s+effH(c),0),todo=open.filter(c=>c.kind==="todo"),over=pend.filter(x=>x.st==="over");
+  $("qA").textContent=h(sum(open));$("qAs").textContent=open.length+" card";
+  $("qT").textContent=h(sum(todo));$("qTs").textContent=todo.length+" card nelle liste TO DO";
+  $("qP").textContent=pend.length;$("qPs").textContent=h(sum(pend.map(x=>x.c)))+" bloccate";
+  $("qO").textContent=over.length;$("qOs").textContent=pend.length?Math.round(over.length/pend.length*100)+"% dei fermi":"\u00a0";$("qOt").classList.toggle("warn",over.length>0);
+  $("qNote").textContent="";
+  const group=(items,keys,idx,getc)=>{const m=new Map();for(const it of items){const c=getc?getc(it):it;let ks=keys(it);if(!ks.length)ks=["Non indicato"];for(const k of ks){if(!m.has(k))m.set(k,[0,0,0]);m.get(k)[idx(it)]+=val(c)}}return[...m].map(([k,v])=>({l:k,k,v})).sort((a,b)=>b.v.reduce((x,y)=>x+y,0)-a.v.reduce((x,y)=>x+y,0))};
+  const two=[{n:"da assegnare",c:"c1"},{n:"in carico",c:"c2"}],cut=r=>r.map(x=>({l:x.l,k:x.k,v:x.v.slice(0,2)}));
+  const goPlan=(f,k)=>{if(k==="Non indicato")k="";S.filters.stato="all";$("fStato").value="all";S.filters[f]=k;$(f==="tipo"?"fTipo":"fImp").value=k;location.hash="#pianificazione";renderRows()};
+  bars("gA1",cut(group(open,c=>c.tipi,c=>c.kind==="todo"?0:1)),two,{go:k=>goPlan("tipo",k)});
+  bars("gA2",cut(group(open,c=>c.imp,c=>c.kind==="todo"?0:1)),two,{go:k=>goPlan("imp",k)});
+  const ppl=S.tech.filter(p=>pc(p.oid).on).map(p=>{const mine=cs.filter(c=>c.kind==="tech"&&c.list===p.oid);return{l:p.name,k:p.oid,v:[mine.filter(c=>!pendingOn(c)).reduce((s,c)=>s+val(c),0),mine.filter(pendingOn).reduce((s,c)=>s+val(c),0)],cap:S.unit==="h"?pc(p.oid).cap:0}}).sort((a,b)=>b.v[0]-a.v[0]);
+  $("gA4cap").hidden=S.unit!=="h";bars("gA4",ppl,[{n:"lavorabile",c:"c1"},{n:"fermo",c:"cg"}],{all:true,go:k=>{$("cWho").value=k;$("cWho").dataset.init="1";location.hash="#collaboratori";renderCol()}});
+  const goPend=(id,k)=>{for(const x of["pStato","pTipo","pFocal","pLista","pDove","pImp"])$(x).value="";$("pQ").value="";renderPend();$(id).value=k;location.hash="#pending";renderPend()};
+  bars("gF1",group(pend,x=>[x.t],()=>0,x=>x.c).map(x=>({l:x.l,k:x.k,v:[x.v[0]]})),[{n:"fermi",c:"c1"}],{go:k=>goPend("pTipo",k)});
+  bars("gF2",group(pend,x=>[x.focal],x=>x.st==="over"?1:x.st==="none"?2:0,x=>x.c),[{n:"nei tempi",c:"c1"},{n:"oltre",c:"cc"},{n:"senza scadenza",c:"cg"}],{go:k=>goPend("pFocal",k)});
+  const B=[["0-3 giorni",0,3],["4-7 giorni",4,7],["8-14 giorni",8,14],["15-30 giorni",15,30],["oltre 30 giorni",31,1e9]];
+  const rows=B.map(b=>({l:b[0],v:[pend.filter(x=>x.tot!=null&&x.tot>=b[1]&&x.tot<=b[2]).reduce((s,x)=>s+val(x.c),0)]}));
+  const nd=pend.filter(x=>x.tot==null).reduce((s,x)=>s+val(x.c),0);if(nd)rows.push({l:"senza Data Pending ON",v:[nd]});
+  bars("gF4",rows.map(r=>Object.assign(r,{cap:0})),[{n:"fermi",c:"c1"}],{all:true});
+  /* --- per impresa: matrice e dettaglio --- */
+  const fmt=v=>S.unit==="h"?nf.format(Math.round(v*10)/10):nf.format(v),NI="Senza impresa",NT="Senza tipo";
+  const tI=new Map(),tT=new Map(),cell=new Map();
+  for(const c of base){const v=val(c);for(const i of(c.imp.length?c.imp:[NI])){tI.set(i,(tI.get(i)||0)+v);for(const t of(c.tipi.length?c.tipi:[NT])){cell.set(i+"|"+t,(cell.get(i+"|"+t)||0)+v)}}for(const t of(c.tipi.length?c.tipi:[NT]))tT.set(t,(tT.get(t)||0)+v)}
+  const impO=[...tI].sort((a,b)=>b[1]-a[1]).map(x=>x[0]),tipO=[...tT].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  const s2=$("qImp2"),cur=s2.value&&tI.has(s2.value)?s2.value:(impO.find(x=>x!==NI)||impO[0]||"");
+  s2.innerHTML=impO.map(i=>'<option value="'+esc(i)+'">'+esc(i)+" · "+esc(S.unit==="h"?h(tI.get(i)):fmt(tI.get(i))+" card")+"</option>").join("");s2.value=cur;
+  const TC=10,cols=tipO.slice(0,TC),restT=tipO.slice(TC),rowsI=impO.slice(0,14);
+  $("mx").innerHTML=impO.length?"<thead><tr><th>Impresa</th>"+cols.map(t=>"<th>"+esc(t)+"</th>").join("")+(restT.length?"<th>Altri tipi</th>":"")+"<th>Totale</th></tr></thead><tbody>"+rowsI.map(i=>{
+    const vs=cols.map(t=>cell.get(i+"|"+t)||0);if(restT.length)vs.push(restT.reduce((a,t)=>a+(cell.get(i+"|"+t)||0),0));const m=Math.max(1e-9,...vs);
+    return'<tr class="'+(i===cur?"on":"")+'"><td><button type="button" data-i="'+esc(i)+'">'+esc(i)+"</button></td>"+vs.map((v,k)=>"<td>"+(v>0?'<span title="'+esc(i+" · "+(cols[k]||"Altri tipi")+": "+fmt(v)+(S.unit==="h"?" h":" card"))+'" style="background:color-mix(in srgb,var(--s1) '+Math.round(8+v/m*52)+'%,transparent)">'+fmt(v)+"</span>":"")+"</td>").join("")+'<td class="tot">'+fmt(tI.get(i))+"</td></tr>"}).join("")+"</tbody>":"";
+  $("mx").onclick=e=>{const b=e.target.closest("button[data-i]");if(b){$("qImp2").value=b.dataset.i;renderQuad()}};
+  const mine=base.filter(c=>cur===NI?!c.imp.length:c.imp.includes(cur)),mo=mine.filter(c=>!pendingOn(c)),mp=mine.filter(pendingOn).map(pinf);
+  $("qImp2s").textContent=mine.length?h(sum(mo))+" lavorabili su "+mo.length+" card, di cui "+h(sum(mo.filter(c=>c.kind==="todo")))+" da assegnare · "+mp.length+" card ferme"+(mp.length?" ("+mp.filter(x=>x.st==="over").length+" oltre i giorni previsti)":""):"";
+  const three=[{n:"da assegnare",c:"c1"},{n:"in carico",c:"c2"},{n:"fermo",c:"cg"}],ix=c=>pendingOn(c)?2:c.kind==="todo"?0:1;
+  bars("gI1",group(mine,c=>c.tipi,ix),three);
+  bars("gI3",group(mine,c=>c.cen,ix),three);
+  bars("gI2",group(mine.filter(c=>c.kind==="tech"),c=>[c.listName],c=>pendingOn(c)?1:0).map(x=>({l:x.l,v:x.v.slice(0,2)})),[{n:"lavorabile",c:"c1"},{n:"fermo",c:"cg"}],{all:true});
+  bars("gI4",group(mp,x=>[x.t],x=>x.st==="over"?1:x.st==="none"?2:0,x=>x.c),[{n:"nei tempi",c:"c1"},{n:"oltre",c:"cc"},{n:"senza scadenza",c:"cg"}]);
+}
 
-    step('Identità', function () {
-      return call('/members/me', { fields: 'fullName,username' }).then(function (m) {
-        $('who').textContent = m.fullName + ' (@' + m.username + ')';
-        return m.fullName;
-      });
-    }).then(track).then(function () {
-      return step('Bacheca', function () {
-        return call('/boards/' + BOARD, { fields: 'name' }).then(function (b) { return b.name; });
-      });
-    }).then(track).then(function () {
-      return step('Liste aperte', function () {
-        return call('/boards/' + BOARD + '/lists', { filter: 'open', fields: 'name' }).then(function (l) {
-          var todo = l.filter(function (x) { return /^to do/i.test(x.name); }).length;
-          return l.length + ' liste, di cui ' + todo + ' TO DO';
-        });
-      });
-    }).then(track).then(function () {
-      return step('Definizioni dei campi personalizzati', function () {
-        return call('/boards/' + BOARD + '/customFields', { fields: 'name' }).then(function (f) { return f.length + ' campi'; });
-      });
-    }).then(track).then(function () {
-      return step('Card aperte con campi personalizzati, in una sola chiamata', function () {
-        return call('/boards/' + BOARD + '/cards', { filter: 'open', fields: 'idList', customFieldItems: 'true' }).then(function (c) {
-          var withCf = c.filter(function (x) { return x.customFieldItems && x.customFieldItems.length; }).length;
-          return c.length + ' card, ' + withCf + ' con almeno un campo valorizzato';
-        });
-      });
-    }).then(track).then(function () {
-      var tot = ((performance.now() - t0) / 1000).toFixed(1);
-      var how = transport === 'header' ? 'credenziali nell\'intestazione' : 'credenziali nell\'indirizzo (ripiego)';
-      $('summary').textContent = (okAll ? 'Tutte le verifiche superate' : 'Alcune verifiche non superate')
-        + ' in ' + tot + ' s. Chiamate dirette dal browser: ' + how + '.';
-    }).catch(function (err) {
-      if (err && err.code === 401) { auth.clear(); render(); }
-    }).then(function () { $('btn-run').disabled = false; });
-  }
+/* ---------- vista collaboratori ---------- */
+S.act={};S.actAll=null;
+const AUTO_OWNER="Marco Gasperini";
+const isToday=iso=>!!iso&&sameDay(iso,new Date());
+const isLate=c=>!c.complete&&!!c.due&&new Date(c.due).getTime()<Date.now();
+const isStale=c=>!c.complete&&!!c.last&&dayN(c.last)>=7&&!pendingOn(c);
+function renderCol(){
+  const sel=$("cWho"),cnt={};for(const c of S.cards.values())if(c.kind==="tech"&&!c.complete)cnt[c.list]=(cnt[c.list]||0)+1;
+  let who=sel.value;if(!sel.dataset.init&&S.tech.length){who=S.tech.slice().sort((a,b)=>(cnt[b.oid]||0)-(cnt[a.oid]||0))[0].oid;sel.dataset.init="1"}
+  sel.innerHTML='<option value="">Tutti i collaboratori</option>'+S.tech.map(p=>'<option value="'+esc(p.oid)+'">'+esc(p.name)+" ("+(cnt[p.oid]||0)+")</option>").join("");sel.value=who;if(sel.value!==who){sel.value="";who=""}
+  const all=[...S.cards.values()].filter(c=>c.kind==="tech"&&(!who||c.list===who)),open=all.filter(c=>!c.complete),done=all.filter(c=>c.complete);
+  const work=open.filter(c=>c.f&&!pendingOn(c)),pend=open.filter(pendingOn),late=open.filter(isLate),tod=open.filter(c=>isToday(c.last)),stale=open.filter(isStale);
+  const hw=work.reduce((s,c)=>s+effH(c),0),cap=who?pc(who).cap:S.tech.filter(p=>pc(p.oid).on).reduce((s,p)=>s+pc(p.oid).cap,0);
+  $("cN").textContent=open.length;$("cNs").textContent=done.length?done.length+" completate ancora in lista":"nessuna completata in lista";
+  $("cH").textContent=h(hw);let fin="";if(who){const g=buildSchedule().find(x=>x.p.oid===who);if(g)fin=" · fine prevista "+dlong.format(g.end)}
+  $("cHs").textContent="su "+h(cap)+" disponibili"+(cap?" ("+Math.round(hw/cap*100)+"%)":"")+fin;$("cHt").classList.toggle("warn",hw>cap);
+  $("cP").textContent=pend.length;$("cPs").textContent=h(pend.reduce((s,c)=>s+effH(c),0))+" bloccate, "+pend.map(pinf).filter(x=>x.st==="over").length+" oltre i tempi";
+  $("cL").textContent=late.length;$("cLs").textContent=late.length?"la più vecchia da "+Math.max(...late.map(c=>dayN(c.due)))+" gg":"nessuna scadenza superata";$("cLt").classList.toggle("warn",late.length>0);
+  $("cT").textContent=tod.length;$("cTs").textContent=open.length?Math.round(tod.length/open.length*100)+"% delle aperte":"\u00a0";
+  $("cS").textContent=stale.length;$("cSt").classList.toggle("warn",stale.length>0);
+  $("cWhoS").textContent="";
+  const grp=keys=>{const m=new Map();for(const c of open.filter(c=>c.f)){let ks=keys(c);if(!ks.length)ks=["Non indicato"];for(const k of ks){if(!m.has(k))m.set(k,[0,0]);m.get(k)[pendingOn(c)?1:0]+=effH(c)}}return[...m].map(([l,v])=>({l,v})).sort((a,b)=>(b.v[0]+b.v[1])-(a.v[0]+a.v[1]))};
+  const u0=S.unit;S.unit="h";const two=[{n:"lavorabile",c:"c1"},{n:"fermo",c:"cg"}];bars("gC1",grp(c=>c.tipi),two);bars("gC2",grp(c=>c.imp),two);S.unit=u0;
+  const set=(id,first,items)=>{const el=$(id),v=el.value;el.innerHTML='<option value="">'+esc(first)+"</option>"+items.map(x=>'<option value="'+esc(x)+'">'+esc(x)+"</option>").join("");el.value=v;if(el.value!==v)el.value=""};
+  const U=k=>[...new Set(all.flatMap(c=>c[k]))].sort((a,b)=>a.localeCompare(b,"it"));set("cImp","Tutte le imprese",U("imp"));set("cTipo","Tutti i tipi attività",U("tipi"));
+  const q=$("cQ").value.trim().toLowerCase(),fs=$("cStato").value,fi=$("cImp").value,ft=$("cTipo").value,so=$("cSort").value;
+  let xs=fs==="done"?done:fs==="work"?work:fs==="pend"?pend:fs==="late"?late:fs==="today"?tod:fs==="stale"?stale:fs==="noeff"?open.filter(c=>c.f&&eff(c)==null):open;
+  xs=xs.filter(c=>(!fi||c.imp.includes(fi))&&(!ft||c.tipi.includes(ft))&&(!q||c.name.toLowerCase().includes(q)));
+  const tm=x=>x?new Date(x).getTime():Infinity;
+  xs=xs.slice().sort(so==="urg"?(a,b)=>urg(b)-urg(a):so==="last"?(a,b)=>tm(b.last)-tm(a.last):so==="old"?(a,b)=>tm(a.last)-tm(b.last):so==="eff"?(a,b)=>effH(b)-effH(a):so==="name"?(a,b)=>a.name.localeCompare(b.name,"it"):(a,b)=>tm(a.due)-tm(b.due));
+  $("cRows").innerHTML=xs.length?xs.map(c=>{const f=c.f||{},e=num(f["Effort Attuale"]),e0=num(f["Effort"]),ld=c.last?dayN(c.last):null;
+    const st=c.complete?'<span class="pill">Completata</span>':pendingOn(c)?'<span class="pill mid">Pending: '+esc(f["Pending"])+"</span>":'<span class="pill">Lavorabile</span>';
+    const sub=[!who&&c.listName,c.rif&&"rif. "+c.rif,c.cen.length&&"centrale "+c.cen.join(", "),f["Cod. NTW"]&&"NTW "+f["Cod. NTW"]].filter(Boolean).join(" · ");
+    return"<tr"+(c.complete?' class="blocked"':"")+"><td>"+(c.url?'<a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.name)+"</a>":"<b>"+esc(c.name)+"</b>")+'<div class="sub">'+esc(sub)+"</div></td><td>"+
+      c.imp.map(x=>'<span class="chip">'+esc(x)+"</span>").join("")+"</td><td>"+c.tipi.map(x=>'<span class="chip">'+esc(x)+"</span>").join("")+"</td><td>"+st+(f["Status"]?'<div class="sub">'+esc(f["Status"])+"</div>":"")+'</td><td class="num">'+esc(f["%Progress"]??"")+'</td><td class="num">'+
+      (e!=null?nf.format(e):e0!=null?nf.format(e0):'<span class="sub">–</span>')+(e!=null&&e0!=null&&e0!==e?'<div class="sub">di '+nf.format(e0)+"</div>":"")+"</td><td>"+(c.start?esc(dfmt.format(new Date(c.start))):"")+"</td><td>"+
+      (c.due?esc(dfmt.format(new Date(c.due))):'<span class="sub">nessuna</span>')+(isLate(c)?'<div><span class="pill hi">scaduta da '+Math.max(1,dayN(c.due))+" gg</span></div>":"")+"</td><td>"+
+      (ld==null?"":ld===0?"<b>oggi "+esc(tfmt.format(new Date(c.last)))+"</b>":ld===1?"ieri":ld+" gg fa")+(isStale(c)?'<div><span class="pill mid">ferma</span></div>':"")+"</td></tr>"}).join(""):'<tr><td colspan="9" class="empty">Nessuna card corrisponde ai filtri scelti.</td></tr>';
+  $("cNote").textContent=xs.length+" card. Ultima attività è l'ultimo movimento registrato da Trello sulla card, anche se fatto da un'altra persona o da un'automazione.";
+  renderAct();
+}
+const who1=x=>(x.memberCreator&&x.memberCreator.fullName)||"sconosciuto";
+function actTxt(a){const t=String(a.type||""),d=a.data||{},old=d.old||{};
+  if(t==="commentCard")return"commento: "+String(d.text||"").slice(0,160);
+  if(d.listAfter)return"spostata da "+((d.listBefore&&d.listBefore.name)||"?")+" a "+(d.listAfter.name||"?");
+  if("due" in old)return d.card&&d.card.due?"scadenza impostata al "+dfmt.format(new Date(d.card.due)):"scadenza rimossa";
+  if("start" in old)return d.card&&d.card.start?"inizio impostato al "+dfmt.format(new Date(d.card.start)):"data di inizio rimossa";
+  if("dueComplete" in old)return d.card&&d.card.dueComplete?"segnata come completata":"completamento annullato";
+  if(t==="addAttachmentToCard")return"allegato: "+String((d.attachment&&d.attachment.name)||"").slice(0,120);
+  if(t==="deleteAttachmentFromCard")return"allegato rimosso: "+String((d.attachment&&d.attachment.name)||"").slice(0,120);
+  if(t==="addMemberToCard")return"membro aggiunto"+(d.member&&d.member.name?": "+d.member.name:"");
+  if(t==="removeMemberFromCard")return"membro rimosso"+(d.member&&d.member.name?": "+d.member.name:"");
+  if(d.checkItem)return"voce di checklist: "+String(d.checkItem.name||"");
+  if(t==="createCard")return"card creata";
+  if(t==="updateCard"){const k=Object.keys(old);if(k.includes("name"))return"nome modificato";if(k.includes("desc"))return"descrizione modificata";if(k.includes("closed"))return d.card&&d.card.closed?"archiviata":"ripristinata";if(k.length)return"modificato: "+k.join(", ")}
+  return t.replace(/([a-z])([A-Z])/g,"$1 $2").toLowerCase()}
+function renderAct(){
+  const who=$("cWho").value;let a=S.act[who];$("actBtn").disabled=!who||!!S.actBusy;
+  $("actBtn").textContent=S.actBusy?"Lettura in corso…":a?"Rileggi le attività di oggi":"Leggi le attività di oggi";
+  if(!who){$("actL").innerHTML='<div class="sub">Scegli un collaboratore per leggere le attività di oggi.</div>';return}
+  if(!a){$("actL").innerHTML="";return}
+  if(a.err){$("actL").innerHTML='<div class="sub">'+esc(a.err)+"</div>";return}
+  const showA=$("actAuto").checked,hid=a.cards.reduce((s,c)=>s+c.items.filter(x=>x._auto).length,0);
+  a={at:a.at,part:a.part,cards:a.cards.map(c=>({name:c.name,items:showA?c.items:c.items.filter(x=>!x._auto)})).filter(c=>c.items.length)};
+  const ppl={};let ncom=0,nmov=0;for(const c of a.cards)for(const x of c.items){const n=who1(x);ppl[n]=(ppl[n]||0)+1;if(x.type==="commentCard")ncom++;if(x.data&&x.data.listAfter)nmov++}
+  const head=a.cards.length?a.cards.length+" card toccate oggi, "+ncom+" commenti, "+nmov+" spostamenti. Chi ha agito: "+Object.entries(ppl).sort((x,y)=>y[1]-x[1]).map(([n,v])=>n+" ("+v+")").join(", ")+".":"Nessuna attività registrata oggi sulle card di questa lista.";
+  $("actL").innerHTML='<div class="sub" style="margin-bottom:6px">'+esc(head)+" Letto alle "+esc(tfmt.format(a.at))+"."+(hid&&!showA?" Nascoste "+hid+" azioni automatiche.":"")+(a.part?" Attenzione: oggi le azioni sulla bacheca sono moltissime e ne ho lette solo le più recenti.":"")+"</div>"+a.cards.map(c=>{const cf={},lines=[];
+    for(const x of c.items){const n=who1(x);if(x.type==="updateCustomFieldItem"){cf[n]=(cf[n]||0)+1;continue}lines.push("<li>"+esc(tfmt.format(new Date(x.date)))+" · "+esc(n)+" · "+esc(actTxt(x))+"</li>")}
+    for(const n of Object.keys(cf))lines.push("<li>"+esc(n)+" · "+cf[n]+(cf[n]===1?" campo aggiornato":" campi aggiornati")+"</li>");
+    return'<div class="act"><b>'+esc(c.name)+"</b><ul>"+lines.join("")+"</ul></div>"}).join("");
+}
+async function dayActions(){
+  if(S.actAll&&Date.now()-S.actAll.at<120000)return S.actAll;
+  const t=new Date(),since=new Date(t.getFullYear(),t.getMonth(),t.getDate()).toISOString();
+  const all=[];let before=null,part=false;
+  for(let n=0;n<8;n++){
+    const p=await api("/boards/"+BOARD+"/actions",Object.assign({since,limit:"1000",filter:"all",fields:"type,date,data",memberCreator_fields:"fullName"},before?{before}:{}));
+    all.push(...arr(p));if(arr(p).length<1000)break;before=p[p.length-1].id;if(n===7)part=true}
+  return S.actAll={at:Date.now(),list:all,part};
+}
+async function loadAct(){
+  const who=$("cWho").value,p=S.tech.find(x=>x.oid===who);if(!p||S.actBusy)return;S.actBusy=true;renderAct();
+  try{
+    const day=await dayActions(),mine=new Map();
+    for(const x of day.list){const id=x.data&&x.data.card&&x.data.card.id,c=id&&S.cards.get(id);if(!c||c.kind!=="tech"||c.list!==who)continue;(mine.get(id)||mine.set(id,[]).get(id)).push(x)}
+    const out=[];
+    for(const[id,acts]of mine){const seq=acts.filter(x=>x&&x.date).sort((a,b)=>new Date(a.date)-new Date(b.date));
+      const att=new Set(seq.filter(x=>x.data.attachment&&x.data.attachment.name).map(x=>String(x.data.attachment.name).trim()));let pt=-1e15;
+      for(const x of seq){const t=new Date(x.date).getTime(),own=who1(x)===AUTO_OWNER,txt=String(x.data.text||"").trim();
+        x._auto=own&&(t-pt<=15000||(x.type==="commentCard"&&(att.has(txt)||/\.[a-z0-9]{2,5}$/i.test(txt)||/^(bloccato per |risolto pending)/i.test(txt))));pt=t}
+      const items=seq.filter(x=>isToday(x.date)).reverse();if(items.length)out.push({name:S.cards.get(id).name,last:new Date(items[0].date).getTime(),items})}
+    out.sort((a,b)=>b.last-a.last);
+    S.act[who]={at:new Date(),cards:out,part:day.part};
+  }catch(e){if(e&&e.code===401){auth.clear();showLogin(e.message);return}S.act[who]={err:e&&e.message||"Lettura delle attività non riuscita."}}
+  finally{S.actBusy=false}
+  renderAct();
+}
 
-  function render() {
-    var secure = location.protocol === 'https:';
-    show('box-https', !secure);
-    show('box-login', secure && !auth.token);
-    show('box-app', secure && !!auth.token);
-    if (secure && auth.token) run();
-  }
+/* ---------- vista pending ---------- */
+const SLA={"Attesa Risposta":[7,"Impresa"],"Manca CIL":[2,"Impresa"],"Manca CUI al 100%":[3,"Impresa"],"Manca NTW":[3,"AT FC"],"Manca OL Fittizio":[3,"AT FC"],"Impresa non abilitata":[3,"AT FC"],"Approvazione SAP":[3,"AT FC"],"Passaggio NTW in CO/Job in IMPR":[3,"AT FC"],"Manca attiv impianto":[7,"AT FC"],"Lock":[7,"AT FC"],"Ticket":[14,"Support FC"],"Attesa DELTA":[3,"Support FC"],"Backporting -Bug NNI":[3,"Support FC"],"Path":[2,"Support FC"],"Migrazione Centrale":[7,"GA FC"],"Bug":[3,"GA FC"],"Bug cancellazione NNI_SM_1940":[7,"GA FC"],"Bug NE:  Correlazione":[3,"GA FC"],"Bug NE: Correlazione":[3,"GA FC"],"Bug NE: in carico Dyn":[3,"GA FC"],"Bug Unica: UNICA RA ALFA RU 39367":[7,"GA FC"],"Dipendenza":[null,"Interno"]};
+const dayN=d=>Math.floor((Date.now()-new Date(d).getTime())/864e5);
+function pinf(c){const f=c.f,t=String(f["Pending"]),s=SLA[t]||SLA[t.replace(/\s+/g," ")],ref=f["Data Follow Up"]||f["Data Pending ON"]||null,on=f["Data Pending ON"]||null;
+  const days=ref?Math.max(0,dayN(ref)):null,sla=s?s[0]:null,left=sla!=null&&days!=null?sla-days:null;
+  return{c,t,sla,focal:s?s[1]:"Non definito",ref,on,days,tot:on?Math.max(0,dayN(on)):null,left,st:left==null?"none":left<0?"over":left<=1?"soon":"ok"}}
+function pendList(){return[...S.cards.values()].filter(c=>!c.complete&&pendingOn(c)).map(pinf)}
+function fillPend(all){
+  const set=(id,first,items)=>{const el=$(id),v=el.value;el.innerHTML='<option value="">'+esc(first)+"</option>"+items.map(x=>'<option value="'+esc(x)+'">'+esc(x)+"</option>").join("");el.value=v;if(el.value!==v)el.value=""};
+  const U=fn=>[...new Set(all.flatMap(fn))].sort((a,b)=>a.localeCompare(b,"it"));
+  set("pTipo","Tutti i tipi di pending",U(x=>[x.t]));set("pFocal","Tutti i referenti",U(x=>[x.focal]));set("pImp","Tutte le imprese",U(x=>x.c.imp));
+  const cnt={};for(const x of all)cnt[x.c.listName]=(cnt[x.c.listName]||0)+1;
+  const el=$("pLista"),v=el.value,ord=S.tech.concat(S.todo).map(l=>l.name).filter(n=>cnt[n]);
+  el.innerHTML='<option value="">Tutte le liste e i collaboratori</option>'+ord.map(n=>'<option value="'+esc(n)+'">'+esc(n)+" ("+cnt[n]+")</option>").join("");el.value=v;if(el.value!==v)el.value="";
+}
+function renderPend(){
+  const all=pendList();fillPend(all);
+  $("tabBn").textContent=all.length?"("+all.length+")":"";
+  const over=all.filter(x=>x.st==="over");
+  $("pN").textContent=all.length;$("pNs").textContent=all.filter(x=>x.c.kind==="todo").length+" in TO DO, "+all.filter(x=>x.c.kind==="tech").length+" in lista collaboratore";
+  $("pO").textContent=over.length;$("pOt").classList.toggle("warn",over.length>0);
+  $("pS").textContent=all.filter(x=>x.st==="soon").length;
+  $("pH").textContent=h(all.reduce((s,x)=>s+(eff(x.c)||0),0));
+  const mx=all.filter(x=>x.tot!=null).sort((a,b)=>b.tot-a.tot)[0];$("pM").textContent=mx?mx.tot+" gg":"–";$("pMs").textContent=mx?mx.t:"\u00a0";
+  const q=$("pQ").value.trim().toLowerCase(),fs=$("pStato").value,ft=$("pTipo").value,ff=$("pFocal").value,fd=$("pDove").value,fi=$("pImp").value,fl=$("pLista").value;
+  let xs=all.filter(x=>(!fs||x.st===fs)&&(!ft||x.t===ft)&&(!ff||x.focal===ff)&&(!fd||x.c.kind===fd)&&(!fl||x.c.listName===fl)&&(!fi||x.c.imp.includes(fi))&&(!q||x.c.name.toLowerCase().includes(q)));
+  const rank={over:0,soon:1,ok:2,none:3};
+  xs.sort((a,b)=>rank[a.st]-rank[b.st]||(a.left??0)-(b.left??0)||(b.tot??0)-(a.tot??0));
+  $("pRows").innerHTML=xs.length?xs.map(x=>{const c=x.c,f=c.f,who=c.mem.length?c.mem.join(", "):(f["Follow Up"]||""),nfu=num(f["Conta Follow Up"]);
+    const stato=x.st==="over"?'<span class="pill hi">Scaduto da '+(-x.left)+" gg</span>":x.st==="soon"?'<span class="pill mid">'+(x.left===0?"Scade oggi":"Scade domani")+"</span>":x.st==="ok"?'<span class="pill">Tra '+x.left+" gg</span>":'<span class="sub">nessuna scadenza</span>';
+    return"<tr><td>"+(c.url?'<a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.name)+"</a>":"<b>"+esc(c.name)+"</b>")+'<div class="sub">'+esc([c.imp.join(", "),c.rif&&"rif. "+c.rif,c.tipi.join(", ")].filter(Boolean).join(" · "))+"</div></td><td>"+esc(c.listName)+"</td><td>"+esc(x.t)+"</td><td>"+
+      (x.on?esc(dfmt.format(new Date(x.on))):"")+(x.tot!=null?'<div class="sub">'+x.tot+" gg in totale</div>":"")+'</td><td class="num">'+(x.days!=null?x.days:"")+
+      "</td><td>"+(x.sla!=null?x.sla+" gg":"–")+'<div class="sub">'+esc(x.focal)+"</div></td><td>"+stato+"</td><td>"+esc(who)+'<div class="sub">'+
+      esc([nfu!=null&&nfu+" solleciti",f["Data Follow Up"]&&"ultimo "+dfmt.format(new Date(f["Data Follow Up"]))].filter(Boolean).join(" · "))+"</div></td></tr>"}).join(""):'<tr><td colspan="8" class="empty">'+(all.length?"Nessuna card in pending corrisponde ai filtri scelti.":"Nessuna card con pending attivo.")+"</td></tr>";
+  $("pNote").textContent=xs.length+" card. I giorni si contano dall'ultimo sollecito (Data Follow Up) oppure, se manca, da Data Pending ON. I giorni previsti e il referente vengono dalla tabella del report Follow Up Pending.";
+}
+function route(){const v=location.hash==="#pending"?"Pend":location.hash==="#pianificazione"?"Plan":location.hash==="#collaboratori"?"Col":"Quad";
+  for(const[k,t]of[["Quad","tabQ"],["Plan","tabA"],["Pend","tabB"],["Col","tabC"]]){$("v"+k).hidden=k!==v;k===v?$(t).setAttribute("aria-current","page"):$(t).removeAttribute("aria-current")}}
+addEventListener("hashchange",route);
 
-  $('btn-login').addEventListener('click', function () { auth.login(); });
-  $('btn-logout').addEventListener('click', function () { auth.clear(); render(); });
-  $('btn-run').addEventListener('click', run);
+/* ---------- salvataggio di piano e criteri (solo su questo browser) ---------- */
+function saveCfg(){ls.set("lic-cfg-v1",S.cfg)}
+function savePlan(){ls.set("lic-plan-v1",S.plan)}
+function mergeCfg(c){if(!c||typeof c!=="object")return;const d=JSON.parse(JSON.stringify(DEF_CFG));
+  S.cfg={w:Object.assign(d.w,c.w||{}),defEff:num(c.defEff)??d.defEff,onlySkill:c.onlySkill!==false,people:c.people&&typeof c.people==="object"?c.people:{}}}
+function loadSaved(){mergeCfg(ls.get("lic-cfg-v1"));const lp=ls.get("lic-plan-v1");if(lp&&typeof lp==="object"&&!Array.isArray(lp))S.plan=lp}
 
-  auth.load();
-  render();
-})();
+/* ---------- eventi ---------- */
+$("bLogin").onclick=()=>auth.login();
+$("bLogout").onclick=()=>{auth.clear();showLogin()};
+$("bRefresh").onclick=()=>loadAll();
+$("bPropose").onclick=()=>{if(S.loaded)propose()};
+$("bClear").onclick=()=>{S.plan={};savePlan();renderAll(true);setStatus("Piano azzerato. Su Trello non è cambiato nulla.")};
+for(const[id,u]of[["uH","h"],["uN","n"]])$(id).onclick=()=>{S.unit=u;$("uH").setAttribute("aria-pressed",u==="h");$("uN").setAttribute("aria-pressed",u==="n");if(S.loaded)renderQuad()};
+for(const id of["cWho","cQ","cStato","cImp","cTipo","cSort"])$(id).addEventListener("input",()=>{if(S.loaded)renderCol()});
+$("actBtn").onclick=loadAct;
+$("actAuto").addEventListener("change",renderAct);
+for(const id of["qImp","qImp2"])$(id).addEventListener("input",()=>{if(S.loaded)renderQuad()});
+$("bSched").onclick=()=>{if(S.loaded)openSchedule()};
+$("scNo").onclick=()=>{$("ovS").hidden=true};
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("ovS").hidden=true});
+for(const[id,k]of[["fQ","q"],["fStato","stato"],["fList","list"],["fImp","imp"],["fTipo","tipo"],["fSort","sort"]])
+  $(id).addEventListener("input",e=>{S.filters[k]=e.target.value;if(S.loaded){compute();renderRows()}});
+$("rows").addEventListener("change",e=>{const s=e.target;if(!s.classList.contains("asg"))return;const k=s.dataset.card;
+  if(s.value)S.plan[k]=s.value;else delete S.plan[k];savePlan();
+  const tr=s.closest("tr");if(tr)tr.classList.toggle("planned",!!s.value);
+  renderAll(false);refreshOpts()});
+for(const[id,k]of[["wLoad","load"],["wSkill","skill"],["wArea","area"]])
+  $(id).addEventListener("input",e=>{S.cfg.w[k]=num(e.target.value)??0;$(id+"V").textContent=S.cfg.w[k];saveCfg();if(S.loaded){compute();refreshOpts()}});
+$("defEff").addEventListener("change",e=>{S.cfg.defEff=Math.max(0,num(e.target.value)??1);saveCfg();renderAll(true)});
+$("onlySkill").addEventListener("change",e=>{S.cfg.onlySkill=e.target.checked;saveCfg()});
+const pEntry=oid=>S.cfg.people[oid]||(S.cfg.people[oid]={});
+$("peopleCfg").addEventListener("click",e=>{const b=e.target.closest(".tg");if(!b)return;const p=S.tech.find(x=>x.oid===b.dataset.p);if(!p)return;
+  const on=b.getAttribute("aria-pressed")!=="true",en=pEntry(p.oid);(en[b.dataset.k]||(en[b.dataset.k]={}))[b.dataset.v]=on;b.setAttribute("aria-pressed",on?"true":"false");saveCfg();compute();refreshOpts()});
+$("peopleCfg").addEventListener("change",e=>{const t=e.target,oid=t.dataset.p;if(!oid)return;
+  if(t.classList.contains("pOn")){pEntry(oid).on=t.checked;t.closest(".pc").classList.toggle("off",!t.checked)}
+  else if(t.classList.contains("pCap"))pEntry(oid).cap=Math.max(0,num(t.value)??40);
+  else return;saveCfg();renderAll(true)});
+for(const id of["pQ","pStato","pTipo","pFocal","pLista","pDove","pImp"])$(id).addEventListener("input",()=>{if(S.loaded)renderPend()});
+
+/* ---------- avvio ---------- */
+function showLogin(msg){
+  $("app").hidden=true;$("login").hidden=false;
+  const secure=location.protocol==="https:";
+  $("loginTxt").textContent=!secure?"Questa pagina va aperta in https://. L'accesso a Trello è disattivato su una connessione non protetta.":
+    (msg?msg+" ":"")+"Accedi con il tuo account Trello. La pagina legge la bacheca Lavori In Corso con i tuoi permessi: in questa versione chiede la sola lettura, valida 30 giorni.";
+  $("bLogin").hidden=!secure;
+}
+async function start(){
+  const keepHash=/^#(quadro|pianificazione|pending|collaboratori)$/.test(location.hash);
+  auth.load();if(!keepHash&&location.hash)history.replaceState(null,"",location.pathname+location.search);
+  if(!auth.token||location.protocol!=="https:"){showLogin();return}
+  $("login").hidden=true;$("app").hidden=false;route();loadSaved();
+  for(const[id,k]of[["fQ","q"],["fStato","stato"],["fSort","sort"]])$(id).value=S.filters[k];
+  api("/members/me",{fields:"fullName,username"}).then(m=>{S.me=m;$("me").textContent="Accesso come "+m.fullName+" (@"+m.username+")"}).catch(()=>{});
+  loadAll();
+}
+start();
 </script>
 </body>
 </html>
