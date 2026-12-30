@@ -73,7 +73,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--p
 .tabs a[aria-current=page]{color:var(--ink);background:var(--panel);border-color:var(--line)}
 .tabs a span{font-weight:500}
 </style>
-<nav class="tabs" aria-label="Viste"><a href="#quadro" id="tabQ" aria-current="page">Quadro generale</a><a href="#pianificazione" id="tabA">Pianificazione</a><a href="#pending" id="tabB">Pending <span id="tabBn"></span></a><a href="#collaboratori" id="tabC">Collaboratori</a><a href="#registro" id="tabR">Registro</a></nav>
+<nav class="tabs" aria-label="Viste"><a href="#quadro" id="tabQ" aria-current="page">Quadro generale</a><a href="#pianificazione" id="tabA">Pianificazione</a><a href="#pending" id="tabB">Pending <span id="tabBn"></span></a><a href="#collaboratori" id="tabC">Collaboratori</a><a href="#mail" id="tabM">Mail <span id="tabMn"></span></a><a href="#registro" id="tabR">Registro</a></nav>
 <div id="vQuad">
 <style>
 body{--s1:#257de0;--s2:#f47230}
@@ -345,6 +345,34 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 </section>
 </div>
 
+<div id="vMail" hidden>
+<style>
+.mbody{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font-size:12px;margin-top:4px;max-height:220px;overflow:auto;border-left:2px solid var(--line);padding-left:8px}
+.mcand{display:block;margin:0 0 3px}
+td details summary{cursor:pointer;color:var(--accent);font-size:12px}
+</style>
+<section class="tiles" aria-label="Sintesi mail">
+  <div class="tile"><span class="sub">Mail lette da info@</span><b id="mN">–</b><span class="sub" id="mNs">&nbsp;</span></div>
+  <div class="tile"><span class="sub">Aggiornamento di una card</span><b id="mU">–</b><span class="sub">oggetto che corrisponde a una card</span></div>
+  <div class="tile" id="mDt"><span class="sub">Abbinamento dubbio</span><b id="mD">–</b><span class="sub">da guardare a mano</span></div>
+  <div class="tile"><span class="sub">Possibile nuova card</span><b id="mW">–</b><span class="sub">nessuna card somigliante</span></div>
+</section>
+<section class="box" aria-label="Mail ricevute">
+  <div class="filters">
+    <input id="mQ" type="search" placeholder="Cerca: oggetto, mittente, testo…" aria-label="Cerca nelle mail">
+    <select id="mK" aria-label="Proposta"><option value="">Tutte le proposte</option><option value="upd">Aggiornamento di una card</option><option value="dub">Abbinamento dubbio</option><option value="new">Possibile nuova card</option></select>
+    <button id="mRef">Rileggi la posta</button>
+  </div>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Quando</th><th>Da</th><th>Oggetto</th><th>Proposta</th><th>Card somiglianti</th></tr></thead>
+      <tbody id="mRows"><tr><td colspan="5" class="empty">Le mail compaiono qui appena lette.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="sub" id="mNote" style="padding:8px 12px"></div>
+</section>
+</div>
+
 <div id="vReg" hidden>
 <section class="box" aria-label="Registro degli invii">
   <div class="filters">
@@ -409,7 +437,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-145458";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-160946";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -417,6 +445,7 @@ const API="https://api.trello.com/1";
 const STORE_KEY="pianificazione.trello.token.rw";
 const SCOPE="read,write",EXPIRY="30days";
 const ST_URL="https://n8n-theta.tailf61e96.ts.net/webhook/pianificazione-stato2";   // piano e criteri condivisi
+const ML_URL="https://n8n-theta.tailf61e96.ts.net/webhook/pianificazione-mail";     // posta di info@ letta da n8n
 const REG_URL="https://n8n-theta.tailf61e96.ts.net/webhook/pianificazione-registro";                                    // webhook n8n del registro condiviso (vuoto: registro solo su questo browser)
 const EXCL=["monitoraggio","pianificazione","pending","hot topics","the checklist","archiviato"];
 const NOT_TIPO=new Set(["green","green_light","black_light","pink_dark","black","black_dark"]);
@@ -503,6 +532,8 @@ async function loadAll(){
       const o={oid:l.id,id:l.id,name:n},kind=/^to do/i.test(n)?"todo":"tech";(kind==="todo"?S.todo:S.tech).push(o);byId[l.id]=[o,kind]}
     const cards=new Map();
     for(const r of arr(raw)){const x=byId[r.idList];if(!x)continue;const k=mkCard(r,x[0],x[1]);cards.set(k.oid,k)}
+    const lname={};for(const l of arr(lists))lname[l.id]=String(l.name||"").trim();
+    S.all=arr(raw).map(r=>({id:r.id,name:String(r.name||""),url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",list:lname[r.idList]||""}));S.mail.idx=null;for(const m of S.mail.rows)m._p=null;
     S.cards=cards;S.loaded=true;S.loadedAt=new Date();S.nRaw=arr(raw).length;S.nCf=arr(cfs).length;S.actAll=null;S.act={};
     await stLoad();
     for(const k of Object.keys(S.plan)){const c=cards.get(k);if(!c||c.kind!=="todo"||!S.tech.some(p=>p.oid===S.plan[k]))delete S.plan[k]}
@@ -566,7 +597,7 @@ function propose(){
 
 /* ---------- disegno ---------- */
 function renderAll(force){
-  if(!S.loaded)return;compute();renderTiles();renderPeople();renderPend();renderQuad();renderCol();
+  if(!S.loaded)return;compute();renderTiles();renderPeople();renderPend();renderQuad();renderCol();if(force)renderMail();
   const a=document.activeElement;if(force||!(a&&a.classList&&a.classList.contains("asg")))renderRows();
   const np=Object.keys(S.plan).length;
   $("bPush").textContent=np?"Invia a Trello ("+np+")":"Invia a Trello";
@@ -930,9 +961,9 @@ function renderPend(){
       esc([nfu!=null&&nfu+" solleciti",f["Data Follow Up"]&&"ultimo "+dfmt.format(new Date(f["Data Follow Up"]))].filter(Boolean).join(" · "))+"</div></td></tr>"}).join(""):'<tr><td colspan="8" class="empty">'+(all.length?"Nessuna card in pending corrisponde ai filtri scelti.":"Nessuna card con pending attivo.")+"</td></tr>";
   $("pNote").textContent=xs.length+" card. I giorni si contano dall'ultimo sollecito (Data Follow Up) oppure, se manca, da Data Pending ON. I giorni previsti e il referente vengono dalla tabella del report Follow Up Pending.";
 }
-function route(){const v=location.hash==="#pending"?"Pend":location.hash==="#pianificazione"?"Plan":location.hash==="#collaboratori"?"Col":location.hash==="#registro"?"Reg":"Quad";
-  for(const[k,t]of[["Quad","tabQ"],["Plan","tabA"],["Pend","tabB"],["Col","tabC"],["Reg","tabR"]]){$("v"+k).hidden=k!==v;k===v?$(t).setAttribute("aria-current","page"):$(t).removeAttribute("aria-current")}}
-addEventListener("hashchange",()=>{route();if(location.hash==="#registro")regLoad()});
+function route(){const v=location.hash==="#pending"?"Pend":location.hash==="#pianificazione"?"Plan":location.hash==="#collaboratori"?"Col":location.hash==="#registro"?"Reg":location.hash==="#mail"?"Mail":"Quad";
+  for(const[k,t]of[["Quad","tabQ"],["Plan","tabA"],["Pend","tabB"],["Col","tabC"],["Reg","tabR"],["Mail","tabM"]]){$("v"+k).hidden=k!==v;k===v?$(t).setAttribute("aria-current","page"):$(t).removeAttribute("aria-current")}}
+addEventListener("hashchange",()=>{route();if(location.hash==="#registro")regLoad();if(location.hash==="#mail"&&(!S.mail.at||Date.now()-S.mail.at>60000))mailLoad()});
 
 /* ---------- salvataggio di piano e criteri (solo su questo browser) ---------- */
 let cfgT=null,planT=null;
@@ -989,6 +1020,56 @@ function stNote(){
 function mergeCfg(c){if(!c||typeof c!=="object")return;const d=JSON.parse(JSON.stringify(DEF_CFG));
   S.cfg={w:Object.assign(d.w,c.w||{}),defEff:num(c.defEff)??d.defEff,onlySkill:c.onlySkill!==false,people:c.people&&typeof c.people==="object"?c.people:{}}}
 function loadSaved(){const lg=ls.get("lic-log-v1");if(Array.isArray(lg))S.log=lg;mergeCfg(ls.get("lic-cfg-v1"));const lp=ls.get("lic-plan-v1");if(lp&&typeof lp==="object"&&!Array.isArray(lp))S.plan=lp}
+
+/* ---------- mail di info@: sola lettura, con proposta calcolata qui confrontando l'oggetto con i nomi delle card ---------- */
+S.mail={rows:[],at:null,err:"",busy:false,idx:null};
+const STOPW=new Set(["the","del","della","dei","delle","per","con","una","che","non","msg","ext","via","and","gli","nel","nella","alla","dal"]);
+const PREF=new Set(["r","re","i","fw","fwd","tr","ext","rif","inoltra","inoltro"]);
+function coreSubj(t){let w=norm(String(t??"").replace(/\[[^\]]*\]\s*$/,"").replace(/\.msg\b/i," ")).split(" ").filter(Boolean);while(w.length&&PREF.has(w[0]))w.shift();return w}
+const sigTok=w=>w.filter(x=>!STOPW.has(x)&&!PREF.has(x)&&(x.length>=3||(/\d/.test(x)&&x.length>=2)));
+const tokW=x=>/\d/.test(x)?3:1;
+function mailIndex(){
+  if(S.mail.idx)return S.mail.idx;const cards=S.all||[],inv=new Map(),core=new Map();
+  cards.forEach((c,i)=>{const w=coreSubj(c.name);c._t=new Set(sigTok(w));const k=w.join(" ");if(k){if(!core.has(k))core.set(k,[]);core.get(k).push(i)}
+    for(const t of c._t){if(!inv.has(t))inv.set(t,[]);inv.get(t).push(i)}});
+  return S.mail.idx={cards,inv,core}}
+function mailMatch(m){
+  const ix=mailIndex(),w=coreSubj(m.subject),tk=[...new Set(sigTok(w))],tot=tk.reduce((a,x)=>a+tokW(x),0);
+  const exact=(ix.core.get(w.join(" "))||[]).map(i=>({c:ix.cards[i],s:1}));
+  if(exact.length)return{k:"upd",why:"oggetto uguale al nome della card",cand:exact.slice(0,3)};
+  if(!tot)return{k:"new",why:"oggetto senza parole utili al confronto",cand:[]};
+  const acc=new Map();for(const t of tk){const l=ix.inv.get(t);if(!l||l.length>400)continue;for(const i of l)acc.set(i,(acc.get(i)||0)+tokW(t))}
+  const cand=[...acc].map(([i,v])=>{const c=ix.cards[i],ct=[...c._t].reduce((a,x)=>a+tokW(x),0)||1;return{c,s:Math.min(v/tot,1)*.7+Math.min(v/ct,1)*.3,num:tk.some(t=>/\d/.test(t)&&c._t.has(t))}}).sort((a,b)=>b.s-a.s).slice(0,3);
+  const b=cand[0];
+  if(b&&b.s>=.8&&(b.num||tk.length>=3))return{k:"upd",why:"oggetto quasi uguale al nome della card",cand};
+  if(b&&b.s>=.5)return{k:"dub",why:"l'oggetto somiglia a una o più card",cand};
+  return{k:"new",why:"nessuna card con un nome simile",cand:b&&b.s>=.3?cand:[]};
+}
+async function mailLoad(){
+  if(!ML_URL||!auth.token||S.mail.busy)return;S.mail.busy=true;renderMail();
+  try{const r=await fetch(ML_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:auth.token,action:"list"})});
+    if(!r.ok)throw new Error(r.status===401?"Il tuo accesso non è stato riconosciuto dal servizio posta.":"Il servizio posta ha risposto con un errore ("+r.status+").");
+    const j=await r.json();S.mail.rows=arr(j.mails);S.mail.total=j.total||S.mail.rows.length;S.mail.at=new Date();S.mail.err="";for(const m of S.mail.rows)m._p=null}
+  catch(e){S.mail.err=e&&e.message&&!/Failed to fetch/i.test(e.message)?e.message:"Il servizio posta non è raggiungibile in questo momento."}
+  S.mail.busy=false;renderMail();
+}
+const MK={upd:["Aggiornamento",""],dub:["Dubbio","mid"],new:["Nuova card?","hi"]};
+function renderMail(){
+  if(!$("mRows"))return;const rows=S.mail.rows;
+  if(S.loaded)for(const m of rows)if(!m._p)m._p=mailMatch(m);
+  const cnt={upd:0,dub:0,new:0};for(const m of rows)if(m._p)cnt[m._p.k]++;
+  $("tabMn").textContent=rows.length?"("+rows.length+")":"";
+  $("mN").textContent=rows.length||"–";$("mNs").textContent=S.mail.total>rows.length?"le ultime "+rows.length+" di "+S.mail.total:"\u00a0";
+  $("mU").textContent=S.loaded?cnt.upd:"–";$("mD").textContent=S.loaded?cnt.dub:"–";$("mW").textContent=S.loaded?cnt.new:"–";$("mDt").classList.toggle("warn",cnt.dub>0);
+  const q=norm($("mQ").value).split(" ").filter(Boolean),fk=$("mK").value;
+  const xs=rows.filter(m=>(!fk||(m._p&&m._p.k===fk))&&(!q.length||(()=>{const h=norm(m.subject+" "+m.from+" "+m.body);return q.every(w=>h.includes(w))})()));
+  $("mRows").innerHTML=xs.length?xs.slice(0,300).map(m=>{const p=m._p,d=new Date(m.date),nm=String(m.from||"").replace(/<[^>]*>/g,"").replace(/"/g,"").trim()||m.from,ad=(/<([^>]+)>/.exec(m.from||"")||[])[1]||"";
+    return"<tr><td>"+esc(dfmt.format(d)+" "+tfmt.format(d))+"</td><td>"+esc(nm)+'<div class="sub">'+esc(ad)+"</div></td><td><b>"+esc(m.subject||"(senza oggetto)")+"</b>"+(m.body?"<details><summary>leggi il testo</summary><div class=\"mbody\">"+esc(m.body)+"</div></details>":"")+"</td><td>"+
+      (p?'<span class="pill '+MK[p.k][1]+'">'+MK[p.k][0]+'</span><div class="sub">'+esc(p.why)+"</div>":'<span class="sub">in attesa delle card</span>')+"</td><td>"+
+      (p&&p.cand.length?p.cand.map(x=>'<span class="mcand">'+(x.c.url?'<a href="'+esc(x.c.url)+'" target="_blank" rel="noopener">'+esc(x.c.name)+"</a>":esc(x.c.name))+' <span class="sub">'+esc(x.c.list||"")+" · "+Math.round(x.s*100)+"%</span></span>").join(""):'<span class="sub">nessuna</span>')+"</td></tr>"}).join(""):
+    '<tr><td colspan="5" class="empty">'+(S.mail.busy?"Lettura della posta in corso…":S.mail.err?esc(S.mail.err):rows.length?"Nessuna mail corrisponde ai filtri scelti.":"Nessuna mail letta finora.")+"</td></tr>";
+  $("mNote").textContent=(S.mail.at?"Posta letta alle "+tfmt.format(S.mail.at)+". ":"")+"Qui la posta è in sola lettura: n8n la legge da info@ senza segnarla come letta e senza scaricare gli allegati. La proposta nasce dal confronto tra l'oggetto e i nomi di tutte le card aperte della bacheca; non è ancora intervenuto nessun modello e da qui non parte nulla verso Trello.";
+}
 
 /* ---------- registro degli invii ---------- */
 S.log=[];
@@ -1063,6 +1144,9 @@ function schedPick(){const on=new Set([...document.querySelectorAll('#scL input[
 $("scL").addEventListener("change",e=>{if(S.pushing)return;if(e.target.name==="scPick")schedPick();else if(e.target.classList.contains("scD"))schedEdit(e.target)});
 $("scTog").onclick=()=>{if(S.pushing)return;const bs=[...document.querySelectorAll('#scL input[name=scPick]')],all=bs.every(x=>x.checked);for(const x of bs)x.checked=!all;$("scTog").textContent=all?"Seleziona tutte":"Deseleziona tutte";schedPick()};
 for(const id of["rQ","rKind","rSt"])$(id).addEventListener("input",renderLog);
+for(const id of["mQ","mK"])$(id).addEventListener("input",renderMail);
+$("mRef").onclick=mailLoad;
+setInterval(()=>{if(location.hash==="#mail"&&!document.hidden&&S.mail.at&&Date.now()-S.mail.at>60000)mailLoad()},5000);
 $("bLogin").onclick=()=>auth.login();
 $("bLogout").onclick=()=>{auth.clear();showLogin()};
 $("bRefresh").onclick=()=>loadAll();
@@ -1124,10 +1208,10 @@ function showLogin(msg){
   $("bLogin").hidden=!secure;
 }
 async function start(){
-  const keepHash=/^#(quadro|pianificazione|pending|collaboratori|registro)$/.test(location.hash);
+  const keepHash=/^#(quadro|pianificazione|pending|collaboratori|registro|mail)$/.test(location.hash);
   auth.load();if(!keepHash&&location.hash)history.replaceState(null,"",location.pathname+location.search);
   if(!auth.token||location.protocol!=="https:"){showLogin();return}
-  $("login").hidden=true;$("app").hidden=false;$("ver").textContent="· versione "+BUILD;verCheck();route();loadSaved();renderLog();regLoad();
+  $("login").hidden=true;$("app").hidden=false;$("ver").textContent="· versione "+BUILD;verCheck();route();loadSaved();renderLog();regLoad();mailLoad();
   for(const[id,k]of[["fQ","q"],["fStato","stato"],["fSort","sort"]])$(id).value=S.filters[k];
   api("/members/me",{fields:"fullName,username"}).then(m=>{S.me=m;$("me").textContent="Accesso come "+m.fullName+" (@"+m.username+")"}).catch(()=>{});
   loadAll();
