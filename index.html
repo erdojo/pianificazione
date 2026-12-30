@@ -437,7 +437,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-161459";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-161515";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -1047,16 +1047,17 @@ function mailMatch(m){
 }
 /* mail con un codice ticket nell'oggetto: il codice si cerca su Trello in nome, descrizione e commenti delle card */
 const TKRE=/\b(?:INC|RITM|REQ|CHG|PRB|TASK|SCTASK)\d{5,}\b/gi;
-S.mail.tk={};
+const TKONE=/\b(?:INC|RITM|REQ|CHG|PRB|TASK|SCTASK)\d{5,}\b/i;
+S.mail.tk={};S.mail.tkFail=0;
 async function mailTickets(){
-  if(S.mail.tkBusy||!S.loaded)return;S.mail.tkBusy=true;let changed=false;
+  if(S.mail.tkBusy||!S.loaded||Date.now()-S.mail.tkFail<60000)return;S.mail.tkBusy=true;let changed=false;
   try{for(const m of S.mail.rows){
     const codes=[...new Set((String(m.subject||"").match(TKRE)||[]).map(x=>x.toUpperCase()))];if(!codes.length||m._tk)continue;
     const found=new Map();let fail=false;
     for(const code of codes){
       if(!S.mail.tk[code]){try{const r=await api("/search",{query:code+" board:"+BOARD,modelTypes:"cards",card_fields:"name,shortUrl,idList,closed",cards_limit:"10",partial:"false"});
           S.mail.tk[code]=arr(r&&r.cards).map(c=>({id:c.id,name:String(c.name||""),url:/^https:\/\//.test(c.shortUrl||"")?c.shortUrl:"",list:(S.lname&&S.lname[c.idList])||(c.closed?"archiviata":"")}))}
-        catch(e){fail=true;break}}
+        catch(e){fail=true;S.mail.tkFail=Date.now();break}}
       for(const c of S.mail.tk[code])found.set(c.id,c)}
     if(fail)break;
     m._tk=true;changed=true;const cs=[...found.values()];
@@ -1076,7 +1077,7 @@ async function mailLoad(){
 const MK={upd:["Aggiornamento",""],dub:["Dubbio","mid"],new:["Nuova card?","hi"]};
 function renderMail(){
   if(!$("mRows"))return;const rows=S.mail.rows;
-  if(S.loaded){for(const m of rows)if(!m._p){m._p=mailMatch(m);m._tk=false}if(rows.some(m=>!m._tk&&TKRE.test(m.subject||"")))setTimeout(mailTickets,0);TKRE.lastIndex=0}
+  if(S.loaded){for(const m of rows)if(!m._p){m._p=mailMatch(m);m._tk=false}if(rows.some(m=>!m._tk&&TKONE.test(m.subject||"")))setTimeout(mailTickets,0)}
   const cnt={upd:0,dub:0,new:0};for(const m of rows)if(m._p)cnt[m._p.k]++;
   $("tabMn").textContent=rows.length?"("+rows.length+")":"";
   $("mN").textContent=rows.length||"–";$("mNs").textContent=S.mail.total>rows.length?"le ultime "+rows.length+" di "+S.mail.total:"\u00a0";
