@@ -1,10 +1,10 @@
 {
- "name": "Pianificazione_Stato",
+ "name": "Pianificazione_Stato2",
  "nodes": [
   {
    "parameters": {
     "httpMethod": "POST",
-    "path": "pianificazione-stato",
+    "path": "pianificazione-stato2",
     "responseMode": "responseNode",
     "options": {
      "allowedOrigins": "https://pianificazione.thetagroup.it"
@@ -18,7 +18,7 @@
    ],
    "name": "Webhook",
    "id": "webhook",
-   "webhookId": "pianificazione-stato"
+   "webhookId": "pianificazione-stato2"
   },
   {
    "parameters": {
@@ -192,19 +192,6 @@
   },
   {
    "parameters": {
-    "jsCode": "const req = $('Leggi richiesta').first().json;\nconst me = $input.first().json;\nconst sd = $getWorkflowStaticData('global');\nconst plan = Object.assign({}, sd.plan || {});\nconst now = new Date().toISOString();\nif (req.action === 'plan_patch') {\n  for (const [k, v] of Object.entries(req.changes || {})) { if (v) plan[k] = { to: v, by: me.who, at: now }; else delete plan[k]; }\n  sd.plan = plan; sd.planBy = me.who; sd.planAt = now;\n} else if (req.action === 'plan_clear') {\n  sd.plan = {}; sd.planBy = me.who; sd.planAt = now;\n} else if (req.action === 'cfg_set') {\n  sd.cfg = { value: req.value, by: me.who, at: now };\n}\nreturn [{ json: { ok: true, plan: sd.plan || {}, planBy: sd.planBy || '', planAt: sd.planAt || '', cfg: sd.cfg || null } }];"
-   },
-   "type": "n8n-nodes-base.code",
-   "typeVersion": 2,
-   "position": [
-    1540,
-    -200
-   ],
-   "name": "Stato",
-   "id": "stato"
-  },
-  {
-   "parameters": {
     "respondWith": "json",
     "responseBody": "={{ $json }}",
     "options": {
@@ -214,7 +201,7 @@
    "type": "n8n-nodes-base.respondToWebhook",
    "typeVersion": 1.1,
    "position": [
-    1760,
+    2640,
     -200
    ],
    "name": "Risposta stato",
@@ -253,6 +240,174 @@
    ],
    "name": "Risposta non valida",
    "id": "risposta-non-valida"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "E una modifica",
+       "leftValue": "={{ $('Leggi richiesta').first().json.action !== 'get' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1540,
+    -200
+   ],
+   "name": "E una modifica",
+   "id": "e-una-modifica"
+  },
+  {
+   "parameters": {
+    "jsCode": "const req = $('Leggi richiesta').first().json;\nconst me = $('Controllo').first().json;\nconst payload = req.action === 'plan_patch' ? req.changes : req.action === 'cfg_set' ? req.value : {};\nreturn [{ json: { kind: req.action, payload: JSON.stringify(payload), who: me.who, username: me.username, at: new Date().toISOString() } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1760,
+    -320
+   ],
+   "name": "Prepara evento",
+   "id": "prepara-evento"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "ivCKh3HfdJdtTm4R",
+     "cachedResultName": "stato_eventi"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "kind": "={{ $json.kind }}",
+      "payload": "={{ $json.payload }}",
+      "who": "={{ $json.who }}",
+      "username": "={{ $json.username }}",
+      "at": "={{ $json.at }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "kind",
+       "displayName": "kind",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "payload",
+       "displayName": "payload",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "who",
+       "displayName": "who",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "username",
+       "displayName": "username",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "at",
+       "displayName": "at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    }
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    1980,
+    -320
+   ],
+   "name": "Scrivi evento",
+   "id": "scrivi-evento",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "ivCKh3HfdJdtTm4R",
+     "cachedResultName": "stato_eventi"
+    },
+    "returnAll": true
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    2200,
+    -200
+   ],
+   "name": "Leggi eventi",
+   "id": "leggi-eventi",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r && r.kind);\nrows.sort((a, b) => Number(a.id) - Number(b.id));\nlet plan = {}, cfg = null, planBy = '', planAt = '';\nfor (const r of rows) {\n  let p = {}; try { p = JSON.parse(r.payload); } catch (e) {}\n  if (r.kind === 'plan_patch') { for (const [k, v] of Object.entries(p || {})) { if (v) plan[k] = { to: v, by: r.who, at: r.at }; else delete plan[k]; } planBy = r.who; planAt = r.at; }\n  else if (r.kind === 'plan_clear') { plan = {}; planBy = r.who; planAt = r.at; }\n  else if (r.kind === 'cfg_set') { cfg = { value: p, by: r.who, at: r.at }; }\n}\nreturn [{ json: { ok: true, plan, planBy, planAt, cfg, events: rows.length } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    2420,
+    -200
+   ],
+   "name": "Calcola stato",
+   "id": "calcola-stato"
   }
  ],
  "connections": {
@@ -333,7 +488,7 @@
    "main": [
     [
      {
-      "node": "Stato",
+      "node": "E una modifica",
       "type": "main",
       "index": 0
      }
@@ -347,7 +502,58 @@
     ]
    ]
   },
-  "Stato": {
+  "E una modifica": {
+   "main": [
+    [
+     {
+      "node": "Prepara evento",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Leggi eventi",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepara evento": {
+   "main": [
+    [
+     {
+      "node": "Scrivi evento",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Scrivi evento": {
+   "main": [
+    [
+     {
+      "node": "Leggi eventi",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi eventi": {
+   "main": [
+    [
+     {
+      "node": "Calcola stato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Calcola stato": {
    "main": [
     [
      {
