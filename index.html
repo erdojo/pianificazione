@@ -379,6 +379,8 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 .sc input[name=scPick]{appearance:none;-webkit-appearance:none;width:15px;height:15px;border:1.5px solid var(--muted);border-radius:50%;margin:0 6px 0 0;vertical-align:-2px;cursor:pointer}
 .sc input[name=scPick]:checked{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px var(--panel)}
 .sc label{cursor:pointer}
+.sc .scO{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:12px;font-weight:500;color:var(--accent);text-decoration:none;white-space:nowrap;margin-left:4px}
+.sc .scO:hover{border-color:var(--accent);background:var(--accent-soft)}
 .sc.hd{font:600 12px var(--f-d);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
 @media (max-width:640px){.sc{grid-template-columns:minmax(0,1fr) 44px}.sc span:nth-child(n+3){grid-column:1/-1}}
 </style>
@@ -663,7 +665,7 @@ const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+Stri
 const eraTxt=(iso)=>"era "+(iso?dfmt.format(new Date(iso)):"vuota");
 function schedRow(x){
   const dt=(k,d,ch,old)=>'<span class="'+(ch?"chg":"")+'"><input type="date" class="scD" data-id="'+esc(x.c.oid)+'" data-k="'+k+'" value="'+ymd(d)+'" aria-label="'+(k==="st"?"Inizio":"Scadenza")+'"><span class="sub">'+esc(dlong.format(d).split(" ")[0])+(ch?" · "+esc(eraTxt(old)):"")+"</span></span>";
-  return'<div class="sc" data-row="'+esc(x.c.oid)+'"><span><label><input type="checkbox" name="scPick"'+(x.pick?" checked":"")+' value="'+esc(x.c.oid)+'"> '+esc(x.c.name)+'</label></span><span class="num">'+nf.format(x.h)+(x.noEff?" ?":"")+"</span>"+dt("st",x.st,x.chS,x.c.start)+dt("du",x.du,x.chD,x.c.due)+"</div>";
+  return'<div class="sc" data-row="'+esc(x.c.oid)+'"><span><label><input type="checkbox" name="scPick"'+(x.pick?" checked":"")+' value="'+esc(x.c.oid)+'"> '+esc(x.c.name)+"</label>"+(x.c.url?' <a class="scO" href="'+esc(x.c.url)+'" target="_blank" rel="noopener" title="Apri la card su Trello">Apri</a>':"")+'</span><span class="num">'+nf.format(x.h)+(x.noEff?" ?":"")+"</span>"+dt("st",x.st,x.chS,x.c.start)+dt("du",x.du,x.chD,x.c.due)+"</div>";
 }
 function openSchedule(){
   const sc=buildSchedule(),all=sc.flatMap(g=>g.items),chg=all.filter(x=>x.chS||x.chD);
