@@ -1,5 +1,5 @@
 {
- "name": "Pianificazione_Mail",
+ "name": "Pianificazione_Mail2",
  "nodes": [
   {
    "parameters": {
@@ -29,7 +29,7 @@
   },
   {
    "parameters": {
-    "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const h = j.headers || j.metadata || {};\n  const pick = (...v) => { for (const x of v) { if (x == null) continue; if (typeof x === 'string' && x.trim()) return x.trim(); if (typeof x === 'object') { if (typeof x.text === 'string' && x.text.trim()) return x.text.trim(); if (Array.isArray(x.value) && x.value[0]) return String(x.value[0].address || x.value[0].name || '').trim(); } } return ''; };\n  let text = pick(j.textPlain, j.text, j.textAsHtml);\n  if (!text) text = String(j.textHtml || j.html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');\n  text = text.replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 3000);\n  const subject = pick(j.subject, h.subject).slice(0, 400);\n  const sender = pick(j.from, h.from).slice(0, 200);\n  const d = pick(j.date, h.date);\n  const date = d && !isNaN(new Date(d)) ? new Date(d).toISOString() : new Date().toISOString();\n  const msg_id = (pick(j.messageId, j['message-id'], h['message-id'], h.messageId) || (date + '|' + sender + '|' + subject)).slice(0, 300);\n  if (!subject && !text) continue;\n  out.push({ json: { msg_id, date, sender, subject, body: text } });\n}\nreturn out;"
+    "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const h = j.headers || j.metadata || {};\n  const pick = (...v) => { for (const x of v) { if (x == null) continue; if (typeof x === 'string' && x.trim()) return x.trim(); if (typeof x === 'object') { if (typeof x.text === 'string' && x.text.trim()) return x.text.trim(); if (Array.isArray(x.value) && x.value[0]) return String(x.value[0].address || x.value[0].name || '').trim(); } } return ''; };\n  let text = pick(j.textPlain, j.text, j.textAsHtml);\n  if (!text) text = String(j.textHtml || j.html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');\n  text = text.replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 3000);\n  const subject = pick(j.subject, h.subject).slice(0, 400);\n  const sender = pick(j.from, h.from).slice(0, 200);\n  const d = pick(j.date, h.date);\n  const date = d && !isNaN(new Date(d)) ? new Date(d).toISOString() : new Date().toISOString();\n  const msg_id = (pick(j.messageId, j['message-id'], h['message-id'], h.messageId) || (date + '|' + sender + '|' + subject)).slice(0, 300);\n  if (!subject && !text) continue;\n  const addr = v => { if (!v) return []; if (typeof v === 'string') return v.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || []; if (Array.isArray(v.value)) return v.value.map(x => String(x.address || '')).filter(Boolean); if (typeof v.text === 'string') return addr(v.text); return []; };\n  const recipients = [...new Set([...addr(j.to), ...addr(h.to), ...addr(j.cc), ...addr(h.cc)].map(x => x.toLowerCase()))].slice(0, 40).join(', ');\n  out.push({ json: { msg_id, date, sender, subject, body: text, recipients } });\n}\nreturn out;"
    },
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -57,7 +57,8 @@
       "date": "={{ $json.date }}",
       "sender": "={{ $json.sender }}",
       "subject": "={{ $json.subject }}",
-      "body": "={{ $json.body }}"
+      "body": "={{ $json.body }}",
+      "recipients": "={{ $json.recipients }}"
      },
      "matchingColumns": [],
      "schema": [
@@ -110,6 +111,16 @@
        "type": "string",
        "canBeUsedToMatch": true,
        "removed": false
+      },
+      {
+       "id": "recipients",
+       "displayName": "recipients",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
       }
      ],
      "attemptToConvertTypes": false,
@@ -129,7 +140,7 @@
   {
    "parameters": {
     "httpMethod": "POST",
-    "path": "pianificazione-mail",
+    "path": "pianificazione-mail2",
     "responseMode": "responseNode",
     "options": {
      "allowedOrigins": "https://pianificazione.thetagroup.it"
@@ -143,11 +154,11 @@
    ],
    "name": "Webhook",
    "id": "webhook",
-   "webhookId": "pianificazione-mail"
+   "webhookId": "pianificazione-mail2"
   },
   {
    "parameters": {
-    "jsCode": "const raw = $input.first().json.body;\nlet b = raw;\nif (typeof raw === 'string') { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\nif (!b || typeof b !== 'object') b = {};\nconst token = typeof b.token === 'string' && /^[0-9a-zA-Z]{20,200}$/.test(b.token) ? b.token : '';\nreturn [{ json: { token, valid: !!token && b.action === 'list' } }];"
+    "jsCode": "const raw = $input.first().json.body;\nlet b = raw;\nif (typeof raw === 'string') { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\nif (!b || typeof b !== 'object') b = {};\nconst token = typeof b.token === 'string' && /^[0-9a-zA-Z]{20,200}$/.test(b.token) ? b.token : '';\nconst action = b.action === 'list' ? 'list' : b.action === 'done' ? 'done' : '';\nlet done = null;\nif (action === 'done') {\n  const esito = ['lavorata', 'scartata', 'riaperta'].includes(b.esito) ? b.esito : '';\n  const msg_id = typeof b.msg_id === 'string' ? b.msg_id.slice(0, 300) : '';\n  const p = b.info && typeof b.info === 'object' && !Array.isArray(b.info) ? b.info : {};\n  const info = { caso: String(p.caso || '').slice(0, 40), card_id: /^[0-9a-f]{24}$/.test(p.card_id || '') ? p.card_id : '', card_name: String(p.card_name || '').slice(0, 300), nota: String(p.nota || '').slice(0, 600), modifiche: String(p.modifiche || '').slice(0, 300) };\n  if (esito && msg_id) done = { msg_id, esito, payload: JSON.stringify(info) };\n}\nreturn [{ json: { token, action, done, valid: !!token && !!action && (action === 'list' || !!done) } }];"
    },
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -270,7 +281,7 @@
   },
   {
    "parameters": {
-    "jsCode": "const who = $('Chi e').first().json;\nconst board = $('Membri bacheca').first().json;\nconst me = who.statusCode === 200 && who.body && who.body.id ? who.body : null;\nconst members = board.statusCode === 200 && Array.isArray(board.body) ? board.body : [];\nreturn [{ json: { ok: !!me && members.some(m => m.id === me.id) } }];"
+    "jsCode": "const who = $('Chi e').first().json;\nconst board = $('Membri bacheca').first().json;\nconst me = who.statusCode === 200 && who.body && who.body.id ? who.body : null;\nconst members = board.statusCode === 200 && Array.isArray(board.body) ? board.body : [];\nreturn [{ json: { ok: !!me && members.some(m => m.id === me.id), who: me ? String(me.fullName || '') : '' } }];"
    },
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
@@ -330,7 +341,7 @@
    "type": "n8n-nodes-base.dataTable",
    "typeVersion": 1,
    "position": [
-    1540,
+    2200,
     -200
    ],
    "name": "Leggi mail",
@@ -339,12 +350,12 @@
   },
   {
    "parameters": {
-    "jsCode": "const seen = new Set(), rows = [];\nfor (const r of $input.all().map(i => i.json)) { if (!r || !r.msg_id || seen.has(r.msg_id)) continue; seen.add(r.msg_id); rows.push(r); }\nrows.sort((a, b) => String(b.date).localeCompare(String(a.date)));\nreturn [{ json: { ok: true, total: rows.length, mails: rows.slice(0, 300).map(r => ({ id: r.msg_id, date: r.date, from: r.sender, subject: r.subject, body: r.body })) } }];"
+    "jsCode": "const fatti = new Map();\nfor (const r of $input.all().map(i => i.json).filter(r => r && r.msg_id).sort((a, b) => Number(a.id) - Number(b.id))) {\n  let info = {}; try { info = JSON.parse(r.payload); } catch (e) {}\n  if (r.esito === 'riaperta') fatti.delete(r.msg_id); else fatti.set(r.msg_id, Object.assign({ esito: r.esito, who: r.who, at: r.at }, info));\n}\nconst seen = new Set(), rows = [];\nfor (const r of $('Leggi mail').all().map(i => i.json)) { if (!r || !r.msg_id || seen.has(r.msg_id)) continue; seen.add(r.msg_id); rows.push(r); }\nrows.sort((a, b) => String(b.date).localeCompare(String(a.date)));\nreturn [{ json: { ok: true, total: rows.length, mails: rows.slice(0, 400).map(r => ({ id: r.msg_id, date: r.date, from: r.sender, to: r.recipients || '', subject: r.subject, body: r.body, done: fatti.get(r.msg_id) || null })) } }];"
    },
    "type": "n8n-nodes-base.code",
    "typeVersion": 2,
    "position": [
-    1760,
+    2640,
     -200
    ],
    "name": "Prepara elenco",
@@ -361,7 +372,7 @@
    "type": "n8n-nodes-base.respondToWebhook",
    "typeVersion": 1.1,
    "position": [
-    1980,
+    2860,
     -200
    ],
    "name": "Risposta elenco",
@@ -400,6 +411,162 @@
    ],
    "name": "Risposta non valida",
    "id": "risposta-non-valida"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "E una chiusura",
+       "leftValue": "={{ $('Leggi richiesta').first().json.action === 'done' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1540,
+    -200
+   ],
+   "name": "E una chiusura",
+   "id": "e-una-chiusura"
+  },
+  {
+   "parameters": {
+    "jsCode": "const d = $('Leggi richiesta').first().json.done;\nreturn [{ json: { msg_id: d.msg_id, esito: d.esito, payload: d.payload, who: $('Controllo').first().json.who, at: new Date().toISOString() } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1760,
+    -320
+   ],
+   "name": "Prepara chiusura",
+   "id": "prepara-chiusura"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "d5OMVjxZmSQxCcsO",
+     "cachedResultName": "mail_fatti"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "msg_id": "={{ $json.msg_id }}",
+      "esito": "={{ $json.esito }}",
+      "payload": "={{ $json.payload }}",
+      "who": "={{ $json.who }}",
+      "at": "={{ $json.at }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "esito",
+       "displayName": "esito",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "payload",
+       "displayName": "payload",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "who",
+       "displayName": "who",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "at",
+       "displayName": "at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    }
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    1980,
+    -320
+   ],
+   "name": "Scrivi chiusura",
+   "id": "scrivi-chiusura",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "d5OMVjxZmSQxCcsO",
+     "cachedResultName": "mail_fatti"
+    },
+    "returnAll": true
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    2420,
+    -200
+   ],
+   "name": "Leggi fatti",
+   "id": "leggi-fatti",
+   "alwaysOutputData": true,
+   "executeOnce": true
   }
  ],
  "connections": {
@@ -502,7 +669,7 @@
    "main": [
     [
      {
-      "node": "Leggi mail",
+      "node": "E una chiusura",
       "type": "main",
       "index": 0
      }
@@ -520,7 +687,7 @@
    "main": [
     [
      {
-      "node": "Prepara elenco",
+      "node": "Leggi fatti",
       "type": "main",
       "index": 0
      }
@@ -532,6 +699,57 @@
     [
      {
       "node": "Risposta elenco",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "E una chiusura": {
+   "main": [
+    [
+     {
+      "node": "Prepara chiusura",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Leggi mail",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepara chiusura": {
+   "main": [
+    [
+     {
+      "node": "Scrivi chiusura",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Scrivi chiusura": {
+   "main": [
+    [
+     {
+      "node": "Leggi mail",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi fatti": {
+   "main": [
+    [
+     {
+      "node": "Prepara elenco",
       "type": "main",
       "index": 0
      }
