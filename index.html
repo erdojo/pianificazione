@@ -266,7 +266,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
       <label><input type="checkbox" id="onlySkill"> Proponi solo chi ha la competenza sul tipo attività</label>
     </div>
     <div id="peopleCfg"><div class="sub">I collaboratori compaiono dopo la lettura delle liste.</div></div>
-    <div class="sub" id="saveNote" style="margin-top:8px">In questa versione criteri e piano si salvano solo su questo browser.</div>
+    <div class="sub" id="saveNote" style="margin-top:8px">Collegamento al salvataggio condiviso in corso…</div>
   </div>
 </details>
 </div>
@@ -413,6 +413,7 @@ const BOARD="jIAoPknN";                               // bacheca "Lavori In Cors
 const API="https://api.trello.com/1";
 const STORE_KEY="pianificazione.trello.token.rw";
 const SCOPE="read,write",EXPIRY="30days";
+const ST_URL="https://n8n-theta.tailf61e96.ts.net/webhook/pianificazione-stato";   // piano e criteri condivisi
 const REG_URL="https://n8n-theta.tailf61e96.ts.net/webhook/pianificazione-registro";                                    // webhook n8n del registro condiviso (vuoto: registro solo su questo browser)
 const EXCL=["monitoraggio","pianificazione","pending","hot topics","the checklist","archiviato"];
 const NOT_TIPO=new Set(["green","green_light","black_light","pink_dark","black","black_dark"]);
@@ -500,9 +501,10 @@ async function loadAll(){
     const cards=new Map();
     for(const r of arr(raw)){const x=byId[r.idList];if(!x)continue;const k=mkCard(r,x[0],x[1]);cards.set(k.oid,k)}
     S.cards=cards;S.loaded=true;S.loadedAt=new Date();S.nRaw=arr(raw).length;S.nCf=arr(cfs).length;S.actAll=null;S.act={};
+    await stLoad();
     for(const k of Object.keys(S.plan)){const c=cards.get(k);if(!c||c.kind!=="todo"||!S.tech.some(p=>p.oid===S.plan[k]))delete S.plan[k]}
     savePlan();fillFilters();renderCfg();renderAll(true);
-    setStatus("Dati allineati a Trello in "+((performance.now()-t0)/1000).toFixed(1)+" secondi. Il piano che componi qui resta su questo browser finché non premi Invia a Trello.");
+    setStatus("Dati allineati a Trello in "+((performance.now()-t0)/1000).toFixed(1)+" secondi. Il piano che componi è condiviso con i colleghi e resta tale finché non premi Invia a Trello.");
   }catch(e){
     if(e&&e.code===401){auth.clear();showLogin(e.message);return}
     setStatus(e&&e.code?e.message:"La pagina non è riuscita a interpretare la risposta di Trello ("+String(e&&e.message||e).slice(0,120)+"). Segnalalo in chat.",{err:true});console.error(e)}
@@ -601,7 +603,7 @@ function rowHtml(c){
   if(c.due)bits.push("scade "+dfmt.format(new Date(c.due)));
   let last;
   if(pend)last='<span class="pill mid">Pending: '+esc(f["Pending"])+"</span>";
-  else last='<select class="asg" data-card="'+esc(c.oid)+'" aria-label="Assegna a">'+optsHtml(c)+"</select>";
+  else{const pm=S.plan[c.oid]&&S.st.meta[c.oid];last='<select class="asg" data-card="'+esc(c.oid)+'" aria-label="Assegna a">'+optsHtml(c)+"</select>"+(pm&&pm.by?'<div class="sub">nel piano da '+esc(pm.by)+"</div>":"")}
   return'<tr data-id="'+esc(c.oid)+'" class="'+(S.plan[c.oid]?"planned ":"")+(ok?"":"blocked")+'"><td>'+
     (c.url?'<a href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.name)+"</a>":"<b>"+esc(c.name)+"</b>")+'<div class="sub">'+esc(sub)+"</div></td><td>"+
     c.imp.map(x=>'<span class="chip">'+esc(x)+"</span>").join("")+"</td><td>"+
@@ -922,8 +924,55 @@ function route(){const v=location.hash==="#pending"?"Pend":location.hash==="#pia
 addEventListener("hashchange",()=>{route();if(location.hash==="#registro")regLoad()});
 
 /* ---------- salvataggio di piano e criteri (solo su questo browser) ---------- */
-function saveCfg(){ls.set("lic-cfg-v1",S.cfg)}
-function savePlan(){ls.set("lic-plan-v1",S.plan)}
+let cfgT=null,planT=null;
+function saveCfg(){ls.set("lic-cfg-v1",S.cfg);S.st.cfgDirty=true;clearTimeout(cfgT);cfgT=setTimeout(cfgSync,1500)}
+function savePlan(){ls.set("lic-plan-v1",S.plan);clearTimeout(planT);planT=setTimeout(planSync,800)}
+
+/* ---------- piano e criteri condivisi su n8n ---------- */
+S.st={ok:false,err:false,busy:false,again:false,cfgDirty:false,srv:null,meta:{},cfgBy:"",cfgAt:"",at:null};
+async function stCall(body){
+  const r=await fetch(ST_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(Object.assign({token:auth.token},body))});
+  if(!r.ok)throw new Error("stato "+r.status);const j=await r.json();if(!j||!j.ok)throw new Error("stato");return j}
+const planMap=p=>{const o={};for(const[k,v]of Object.entries(p||{}))if(v&&v.to)o[k]=v.to;return o};
+function planDiff(){const ch={},a=S.plan,b=S.st.srv||{};for(const k of Object.keys(a))if(a[k]!==b[k])ch[k]=a[k];for(const k of Object.keys(b))if(!a[k])ch[k]=null;return ch}
+/* applica la risposta del server tenendo le modifiche fatte qui dopo l'invio */
+function stApply(j,sent){
+  const srv=planMap(j.plan),loc={};
+  if(sent){for(const k of new Set(Object.keys(S.plan).concat(Object.keys(sent))))if(S.plan[k]!==sent[k])loc[k]=S.plan[k]||null}
+  const p=Object.assign({},srv);for(const k of Object.keys(loc)){if(loc[k])p[k]=loc[k];else delete p[k]}
+  S.plan=p;S.st.srv=srv;S.st.meta=j.plan||{};S.st.ok=true;S.st.err=false;S.st.at=new Date();ls.set("lic-plan-v1",S.plan);
+  if(j.cfg&&j.cfg.value&&!S.st.cfgDirty){mergeCfg(j.cfg.value);ls.set("lic-cfg-v1",S.cfg);S.st.cfgBy=j.cfg.by||"";S.st.cfgAt=j.cfg.at||""}
+  if(Object.keys(loc).length){clearTimeout(planT);planT=setTimeout(planSync,800)}
+}
+async function planSync(){
+  if(!ST_URL||!auth.token)return;if(S.st.busy){S.st.again=true;return}
+  if(!S.st.srv){await stLoad();return}
+  const ch=planDiff();if(!Object.keys(ch).length)return;
+  S.st.busy=true;const sent=Object.assign({},S.plan);
+  try{stApply(await stCall({action:"plan_patch",changes:ch}),sent)}catch(e){S.st.err=true}
+  S.st.busy=false;stNote();if(S.loaded)renderAll(false);
+  if(S.st.again){S.st.again=false;planSync()}
+}
+async function cfgSync(){
+  if(!ST_URL||!auth.token||!S.st.cfgDirty)return;
+  try{const j=await stCall({action:"cfg_set",value:JSON.parse(JSON.stringify(S.cfg))});S.st.cfgDirty=false;S.st.cfgBy=(j.cfg&&j.cfg.by)||"";S.st.cfgAt=(j.cfg&&j.cfg.at)||"";S.st.err=false}catch(e){S.st.err=true}
+  stNote();
+}
+/* legge lo stato condiviso; la prima volta in assoluto porta su n8n piano e criteri di questo browser */
+async function stLoad(){
+  if(!ST_URL||!auth.token||S.st.busy)return;S.st.busy=true;
+  try{const j=await stCall({action:"get"}),first=!S.st.srv,empty=!Object.keys(j.plan||{}).length&&!j.cfg;
+    if(first&&empty){S.st.srv={};S.st.ok=true;S.st.at=new Date();S.st.cfgDirty=true;clearTimeout(planT);planT=setTimeout(planSync,300);clearTimeout(cfgT);cfgT=setTimeout(cfgSync,600)}
+    else stApply(j,first?null:S.st.srv)}
+  catch(e){S.st.err=true}
+  S.st.busy=false;stNote();
+}
+function stNote(){
+  const el=$("saveNote");if(!el)return;
+  el.textContent=S.st.err?"Il salvataggio condiviso non è raggiungibile in questo momento: piano e criteri restano su questo browser e verranno allineati appena torna disponibile.":
+    S.st.ok?"Piano e criteri sono condivisi: chiunque apra la dashboard vede gli stessi."+(S.st.cfgBy?" Ultima modifica ai criteri: "+S.st.cfgBy+(S.st.cfgAt?", "+dfmt.format(new Date(S.st.cfgAt))+" "+tfmt.format(new Date(S.st.cfgAt)):"")+".":""):
+    "Collegamento al salvataggio condiviso in corso…";
+}
 function mergeCfg(c){if(!c||typeof c!=="object")return;const d=JSON.parse(JSON.stringify(DEF_CFG));
   S.cfg={w:Object.assign(d.w,c.w||{}),defEff:num(c.defEff)??d.defEff,onlySkill:c.onlySkill!==false,people:c.people&&typeof c.people==="object"?c.people:{}}}
 function loadSaved(){const lg=ls.get("lic-log-v1");if(Array.isArray(lg))S.log=lg;mergeCfg(ls.get("lic-cfg-v1"));const lp=ls.get("lic-plan-v1");if(lp&&typeof lp==="object"&&!Array.isArray(lp))S.plan=lp}
@@ -1005,7 +1054,9 @@ $("bLogin").onclick=()=>auth.login();
 $("bLogout").onclick=()=>{auth.clear();showLogin()};
 $("bRefresh").onclick=()=>loadAll();
 $("bPropose").onclick=()=>{if(S.loaded)propose()};
-$("bClear").onclick=()=>{S.plan={};savePlan();renderAll(true);setStatus("Piano azzerato. Su Trello non è cambiato nulla.")};
+$("bClear").onclick=()=>{const b=$("bClear");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Conferma: azzera per tutti";setTimeout(()=>{b.dataset.arm="";b.textContent="Azzera piano"},5000);return}
+  b.dataset.arm="";b.textContent="Azzera piano";S.plan={};savePlan();renderAll(true);setStatus("Piano azzerato per tutti. Su Trello non è cambiato nulla.")};
+setInterval(()=>{if(document.hidden||S.busy||S.pushing||!S.loaded||!S.st.srv)return;stLoad().then(()=>{if(S.loaded)renderAll(false)})},60000);
 for(const[id,u]of[["uH","h"],["uN","n"]])$(id).onclick=()=>{S.unit=u;$("uH").setAttribute("aria-pressed",u==="h");$("uN").setAttribute("aria-pressed",u==="n");if(S.loaded)renderQuad()};
 for(const id of["cWho","cQ","cStato","cImp","cTipo","cSort"])$(id).addEventListener("input",()=>{if(S.loaded)renderCol()});
 $("actBtn").onclick=loadAct;
