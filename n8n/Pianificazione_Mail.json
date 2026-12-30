@@ -1,0 +1,549 @@
+{
+ "name": "Pianificazione_Mail",
+ "nodes": [
+  {
+   "parameters": {
+    "mailbox": "INBOX",
+    "postProcessAction": "nothing",
+    "downloadAttachments": false,
+    "format": "simple",
+    "options": {
+     "customEmailConfig": "[\"UNSEEN\", [\"SINCE\", \"December 30, 2026\"]]",
+     "forceReconnect": 60
+    }
+   },
+   "type": "n8n-nodes-base.emailReadImap",
+   "typeVersion": 2,
+   "position": [
+    0,
+    -500
+   ],
+   "name": "Posta info",
+   "id": "posta-info",
+   "credentials": {
+    "imap": {
+     "id": "Osp9btKVRQNkoJ9p",
+     "name": "IMAP account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const h = j.headers || j.metadata || {};\n  const pick = (...v) => { for (const x of v) { if (x == null) continue; if (typeof x === 'string' && x.trim()) return x.trim(); if (typeof x === 'object') { if (typeof x.text === 'string' && x.text.trim()) return x.text.trim(); if (Array.isArray(x.value) && x.value[0]) return String(x.value[0].address || x.value[0].name || '').trim(); } } return ''; };\n  let text = pick(j.textPlain, j.text, j.textAsHtml);\n  if (!text) text = String(j.textHtml || j.html || '').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');\n  text = text.replace(/\\r/g, '').replace(/[ \\t]+/g, ' ').replace(/\\n{3,}/g, '\\n\\n').trim().slice(0, 3000);\n  const subject = pick(j.subject, h.subject).slice(0, 400);\n  const sender = pick(j.from, h.from).slice(0, 200);\n  const d = pick(j.date, h.date);\n  const date = d && !isNaN(new Date(d)) ? new Date(d).toISOString() : new Date().toISOString();\n  const msg_id = (pick(j.messageId, j['message-id'], h['message-id'], h.messageId) || (date + '|' + sender + '|' + subject)).slice(0, 300);\n  if (!subject && !text) continue;\n  out.push({ json: { msg_id, date, sender, subject, body: text } });\n}\nreturn out;"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    -500
+   ],
+   "name": "Prepara mail",
+   "id": "prepara-mail"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "Dx5Uq5e8kKp0yzRg",
+     "cachedResultName": "mail_in"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "msg_id": "={{ $json.msg_id }}",
+      "date": "={{ $json.date }}",
+      "sender": "={{ $json.sender }}",
+      "subject": "={{ $json.subject }}",
+      "body": "={{ $json.body }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "date",
+       "displayName": "date",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "sender",
+       "displayName": "sender",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "subject",
+       "displayName": "subject",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "body",
+       "displayName": "body",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    }
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    440,
+    -500
+   ],
+   "name": "Scrivi mail",
+   "id": "scrivi-mail",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "pianificazione-mail",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "https://pianificazione.thetagroup.it"
+    }
+   },
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "name": "Webhook",
+   "id": "webhook",
+   "webhookId": "pianificazione-mail"
+  },
+  {
+   "parameters": {
+    "jsCode": "const raw = $input.first().json.body;\nlet b = raw;\nif (typeof raw === 'string') { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\nif (!b || typeof b !== 'object') b = {};\nconst token = typeof b.token === 'string' && /^[0-9a-zA-Z]{20,200}$/.test(b.token) ? b.token : '';\nreturn [{ json: { token, valid: !!token && b.action === 'list' } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ],
+   "name": "Leggi richiesta",
+   "id": "leggi-richiesta"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Richiesta valida",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    0
+   ],
+   "name": "Richiesta valida",
+   "id": "richiesta-valida"
+  },
+  {
+   "parameters": {
+    "url": "=https://api.trello.com/1/tokens/{{ $json.token }}/member",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    -100
+   ],
+   "name": "Chi e",
+   "id": "chi-e"
+  },
+  {
+   "parameters": {
+    "url": "https://api.trello.com/1/boards/jIAoPknN/members",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    -100
+   ],
+   "name": "Membri bacheca",
+   "id": "membri-bacheca"
+  },
+  {
+   "parameters": {
+    "jsCode": "const who = $('Chi e').first().json;\nconst board = $('Membri bacheca').first().json;\nconst me = who.statusCode === 200 && who.body && who.body.id ? who.body : null;\nconst members = board.statusCode === 200 && Array.isArray(board.body) ? board.body : [];\nreturn [{ json: { ok: !!me && members.some(m => m.id === me.id) } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    -100
+   ],
+   "name": "Controllo",
+   "id": "controllo"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Autorizzato",
+       "leftValue": "={{ $json.ok }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1320,
+    -100
+   ],
+   "name": "Autorizzato",
+   "id": "autorizzato"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "Dx5Uq5e8kKp0yzRg",
+     "cachedResultName": "mail_in"
+    },
+    "returnAll": true
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    1540,
+    -200
+   ],
+   "name": "Leggi mail",
+   "id": "leggi-mail",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "jsCode": "const seen = new Set(), rows = [];\nfor (const r of $input.all().map(i => i.json)) { if (!r || !r.msg_id || seen.has(r.msg_id)) continue; seen.add(r.msg_id); rows.push(r); }\nrows.sort((a, b) => String(b.date).localeCompare(String(a.date)));\nreturn [{ json: { ok: true, total: rows.length, mails: rows.slice(0, 300).map(r => ({ id: r.msg_id, date: r.date, from: r.sender, subject: r.subject, body: r.body })) } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1760,
+    -200
+   ],
+   "name": "Prepara elenco",
+   "id": "prepara-elenco"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ $json }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1980,
+    -200
+   ],
+   "name": "Risposta elenco",
+   "id": "risposta-elenco"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"non autorizzato\" } }}",
+    "options": {
+     "responseCode": 401
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1540,
+    60
+   ],
+   "name": "Risposta non autorizzato",
+   "id": "risposta-non-autorizzato"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"richiesta non valida\" } }}",
+    "options": {
+     "responseCode": 400
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    660,
+    160
+   ],
+   "name": "Risposta non valida",
+   "id": "risposta-non-valida"
+  }
+ ],
+ "connections": {
+  "Posta info": {
+   "main": [
+    [
+     {
+      "node": "Prepara mail",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepara mail": {
+   "main": [
+    [
+     {
+      "node": "Scrivi mail",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Leggi richiesta",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi richiesta": {
+   "main": [
+    [
+     {
+      "node": "Richiesta valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Richiesta valida": {
+   "main": [
+    [
+     {
+      "node": "Chi e",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Chi e": {
+   "main": [
+    [
+     {
+      "node": "Membri bacheca",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Membri bacheca": {
+   "main": [
+    [
+     {
+      "node": "Controllo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Controllo": {
+   "main": [
+    [
+     {
+      "node": "Autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Autorizzato": {
+   "main": [
+    [
+     {
+      "node": "Leggi mail",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi mail": {
+   "main": [
+    [
+     {
+      "node": "Prepara elenco",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepara elenco": {
+   "main": [
+    [
+     {
+      "node": "Risposta elenco",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "none",
+  "saveManualExecutions": false
+ },
+ "active": false
+}
