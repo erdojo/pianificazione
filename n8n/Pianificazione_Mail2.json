@@ -567,6 +567,71 @@
    "id": "leggi-fatti",
    "alwaysOutputData": true,
    "executeOnce": true
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "dasegnare",
+       "leftValue": "={{ $('Leggi richiesta').first().json.action === 'done' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    3080,
+    -200
+   ],
+   "name": "Da segnare",
+   "id": "da-segnare"
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "http://192.168.178.40:8765/segna",
+    "sendBody": true,
+    "bodyParameters": {
+     "parameters": [
+      {
+       "name": "msg_id",
+       "value": "={{ $('Leggi richiesta').first().json.done.msg_id }}"
+      },
+      {
+       "name": "esito",
+       "value": "={{ $('Leggi richiesta').first().json.done.esito }}"
+      }
+     ]
+    },
+    "options": {
+     "timeout": 120000
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    3300,
+    -300
+   ],
+   "name": "Segna posta",
+   "id": "segna-posta",
+   "onError": "continueRegularOutput"
   }
  ],
  "connections": {
@@ -754,6 +819,29 @@
       "index": 0
      }
     ]
+   ]
+  },
+  "Risposta elenco": {
+   "main": [
+    [
+     {
+      "node": "Da segnare",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Da segnare": {
+   "main": [
+    [
+     {
+      "node": "Segna posta",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    []
    ]
   }
  },
