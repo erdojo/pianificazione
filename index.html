@@ -200,7 +200,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 <div class="grid">
   <section class="box" aria-label="Card">
     <div class="filters">
-      <input id="fQ" type="search" placeholder="Cerca nel nome della card" aria-label="Cerca nel nome della card">
+      <input id="fQ" type="search" placeholder="Cerca: nome, centrale, NTW, riferimento, impresa…" aria-label="Cerca nel nome della card">
       <select id="fStato" aria-label="Stato"><option value="asg">Assegnabili</option><option value="plan">Nel piano</option><option value="pend">Con pending attivo</option><option value="all">Tutte le card in TO DO</option></select>
       <select id="fList" aria-label="Lista TO DO"><option value="">Tutte le liste TO DO</option></select>
       <select id="fImp" aria-label="Impresa"><option value="">Tutte le imprese</option></select>
@@ -283,7 +283,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 </section>
 <section class="box" aria-label="Card in pending">
   <div class="filters">
-    <input id="pQ" type="search" placeholder="Cerca nel nome della card" aria-label="Cerca nel nome della card">
+    <input id="pQ" type="search" placeholder="Cerca: nome, centrale, NTW, riferimento, impresa…" aria-label="Cerca nel nome della card">
     <select id="pStato" aria-label="Stato del sollecito"><option value="">Tutti gli stati</option><option value="over">Oltre i giorni previsti</option><option value="soon">In scadenza entro domani</option><option value="ok">Nei tempi</option><option value="none">Senza giorni previsti</option></select>
     <select id="pTipo" aria-label="Tipo di pending"><option value="">Tutti i tipi di pending</option></select>
     <select id="pFocal" aria-label="A chi sollecitare"><option value="">Tutti i referenti</option></select>
@@ -329,7 +329,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 </div>
 <section class="box" aria-label="Card del collaboratore">
   <div class="filters">
-    <input id="cQ" type="search" placeholder="Cerca nel nome della card" aria-label="Cerca nel nome della card">
+    <input id="cQ" type="search" placeholder="Cerca: nome, centrale, NTW, riferimento, impresa…" aria-label="Cerca nel nome della card">
     <select id="cStato" aria-label="Stato"><option value="">Tutte le aperte</option><option value="work">Lavorabili</option><option value="pend">In pending</option><option value="late">Scadute</option><option value="today">Con attività oggi</option><option value="stale">Senza movimenti da 7+ giorni</option><option value="noeff">Senza Effort</option><option value="done">Completate ancora in lista</option></select>
     <select id="cImp" aria-label="Impresa"><option value="">Tutte le imprese</option></select>
     <select id="cTipo" aria-label="Tipo attività"><option value="">Tutti i tipi attività</option></select>
@@ -409,7 +409,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-144930";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-145458";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -514,6 +514,14 @@ async function loadAll(){
   finally{S.busy=false;$("bRefresh").disabled=false}
 }
 
+/* ---------- ricerca: tutte le parole scritte devono comparire, in qualsiasi ordine, tra nome, lista, impresa, centrale, riferimento, tipo e campi della card ---------- */
+const norm=t=>String(t??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+function hay(c){if(c._h)return c._h;const f=c.f||{},v=[c.name,c.listName,c.rif].concat(c.imp,c.cen,c.tipi,c.mem);
+  for(const k of["Cod. NTW","Tipologia NTW","Pending","Modifiche","Status","Priority","Follow Up"])if(f[k]!=null)v.push(f[k]);
+  if(f["Cod. NTW"])v.push("ntw nw");if(c.cen.length)v.push("centrale");if(c.rif)v.push("rif");
+  const n=norm(v.join(" "));return c._h=" "+n+" "+n.replace(/ /g,"")+" "}
+const qmatch=(c,q)=>{const ws=norm(q).split(" ").filter(Boolean);if(!ws.length)return true;const h=hay(c);return ws.every(w=>h.includes(w))};
+
 /* ---------- calcoli ---------- */
 const pendingOn=c=>{const f=c.f;if(!f||!f["Pending"])return false;const off=f["Data Pending OFF"],on=f["Data Pending ON"];return!(off&&(!on||new Date(off)>=new Date(on)))};
 const eff=c=>{const f=c.f||{};const a=num(f["Effort Attuale"]);return a!=null?a:num(f["Effort"])};
@@ -584,7 +592,7 @@ function filtered(){
   if(F.list)cs=cs.filter(c=>c.list===F.list);
   if(F.imp)cs=cs.filter(c=>c.imp.includes(F.imp));
   if(F.tipo)cs=cs.filter(c=>c.tipi.includes(F.tipo));
-  if(q)cs=cs.filter(c=>c.name.toLowerCase().includes(q));
+  if(q)cs=cs.filter(c=>qmatch(c,q));
   const age=c=>{const r=c.f&&c.f["Data Ricezione"];return r?new Date(r).getTime():Infinity};
   if(F.sort==="urg")cs.sort((a,b)=>urg(b)-urg(a));
   else if(F.sort==="age")cs.sort((a,b)=>age(a)-age(b));
@@ -815,7 +823,7 @@ function renderCol(){
   const U=k=>[...new Set(all.flatMap(c=>c[k]))].sort((a,b)=>a.localeCompare(b,"it"));set("cImp","Tutte le imprese",U("imp"));set("cTipo","Tutti i tipi attività",U("tipi"));
   const q=$("cQ").value.trim().toLowerCase(),fs=$("cStato").value,fi=$("cImp").value,ft=$("cTipo").value,so=$("cSort").value;
   let xs=fs==="done"?done:fs==="work"?work:fs==="pend"?pend:fs==="late"?late:fs==="today"?tod:fs==="stale"?stale:fs==="noeff"?open.filter(c=>c.f&&eff(c)==null):open;
-  xs=xs.filter(c=>(!fi||c.imp.includes(fi))&&(!ft||c.tipi.includes(ft))&&(!q||c.name.toLowerCase().includes(q)));
+  xs=xs.filter(c=>(!fi||c.imp.includes(fi))&&(!ft||c.tipi.includes(ft))&&(!q||qmatch(c,q)));
   const tm=x=>x?new Date(x).getTime():Infinity;
   xs=xs.slice().sort(so==="urg"?(a,b)=>urg(b)-urg(a):so==="last"?(a,b)=>tm(b.last)-tm(a.last):so==="old"?(a,b)=>tm(a.last)-tm(b.last):so==="eff"?(a,b)=>effH(b)-effH(a):so==="name"?(a,b)=>a.name.localeCompare(b.name,"it"):(a,b)=>tm(a.due)-tm(b.due));
   $("cRows").innerHTML=xs.length?xs.map(c=>{const f=c.f||{},e=num(f["Effort Attuale"]),e0=num(f["Effort"]),ld=c.last?dayN(c.last):null;
@@ -911,7 +919,7 @@ function renderPend(){
   $("pH").textContent=h(all.reduce((s,x)=>s+(eff(x.c)||0),0));
   const mx=all.filter(x=>x.tot!=null).sort((a,b)=>b.tot-a.tot)[0];$("pM").textContent=mx?mx.tot+" gg":"–";$("pMs").textContent=mx?mx.t:"\u00a0";
   const q=$("pQ").value.trim().toLowerCase(),fs=$("pStato").value,ft=$("pTipo").value,ff=$("pFocal").value,fd=$("pDove").value,fi=$("pImp").value,fl=$("pLista").value;
-  let xs=all.filter(x=>(!fs||x.st===fs)&&(!ft||x.t===ft)&&(!ff||x.focal===ff)&&(!fd||x.c.kind===fd)&&(!fl||x.c.listName===fl)&&(!fi||x.c.imp.includes(fi))&&(!q||x.c.name.toLowerCase().includes(q)));
+  let xs=all.filter(x=>(!fs||x.st===fs)&&(!ft||x.t===ft)&&(!ff||x.focal===ff)&&(!fd||x.c.kind===fd)&&(!fl||x.c.listName===fl)&&(!fi||x.c.imp.includes(fi))&&(!q||qmatch(x.c,q)));
   const rank={over:0,soon:1,ok:2,none:3};
   xs.sort((a,b)=>rank[a.st]-rank[b.st]||(a.left??0)-(b.left??0)||(b.tot??0)-(a.tot??0));
   $("pRows").innerHTML=xs.length?xs.map(x=>{const c=x.c,f=c.f,who=c.mem.length?c.mem.join(", "):(f["Follow Up"]||""),nfu=num(f["Conta Follow Up"]);
