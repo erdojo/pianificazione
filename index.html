@@ -437,7 +437,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-160946";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-161459";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -533,7 +533,7 @@ async function loadAll(){
     const cards=new Map();
     for(const r of arr(raw)){const x=byId[r.idList];if(!x)continue;const k=mkCard(r,x[0],x[1]);cards.set(k.oid,k)}
     const lname={};for(const l of arr(lists))lname[l.id]=String(l.name||"").trim();
-    S.all=arr(raw).map(r=>({id:r.id,name:String(r.name||""),url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",list:lname[r.idList]||""}));S.mail.idx=null;for(const m of S.mail.rows)m._p=null;
+    S.all=arr(raw).map(r=>({id:r.id,name:String(r.name||""),url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",list:lname[r.idList]||""}));S.lname=lname;S.mail.idx=null;for(const m of S.mail.rows){m._p=null;m._tk=false}
     S.cards=cards;S.loaded=true;S.loadedAt=new Date();S.nRaw=arr(raw).length;S.nCf=arr(cfs).length;S.actAll=null;S.act={};
     await stLoad();
     for(const k of Object.keys(S.plan)){const c=cards.get(k);if(!c||c.kind!=="todo"||!S.tech.some(p=>p.oid===S.plan[k]))delete S.plan[k]}
@@ -1045,18 +1045,38 @@ function mailMatch(m){
   if(b&&b.s>=.5)return{k:"dub",why:"l'oggetto somiglia a una o più card",cand};
   return{k:"new",why:"nessuna card con un nome simile",cand:b&&b.s>=.3?cand:[]};
 }
+/* mail con un codice ticket nell'oggetto: il codice si cerca su Trello in nome, descrizione e commenti delle card */
+const TKRE=/\b(?:INC|RITM|REQ|CHG|PRB|TASK|SCTASK)\d{5,}\b/gi;
+S.mail.tk={};
+async function mailTickets(){
+  if(S.mail.tkBusy||!S.loaded)return;S.mail.tkBusy=true;let changed=false;
+  try{for(const m of S.mail.rows){
+    const codes=[...new Set((String(m.subject||"").match(TKRE)||[]).map(x=>x.toUpperCase()))];if(!codes.length||m._tk)continue;
+    const found=new Map();let fail=false;
+    for(const code of codes){
+      if(!S.mail.tk[code]){try{const r=await api("/search",{query:code+" board:"+BOARD,modelTypes:"cards",card_fields:"name,shortUrl,idList,closed",cards_limit:"10",partial:"false"});
+          S.mail.tk[code]=arr(r&&r.cards).map(c=>({id:c.id,name:String(c.name||""),url:/^https:\/\//.test(c.shortUrl||"")?c.shortUrl:"",list:(S.lname&&S.lname[c.idList])||(c.closed?"archiviata":"")}))}
+        catch(e){fail=true;break}}
+      for(const c of S.mail.tk[code])found.set(c.id,c)}
+    if(fail)break;
+    m._tk=true;changed=true;const cs=[...found.values()];
+    m._p=cs.length?{k:cs.length===1?"upd":"dub",why:"ticket "+codes.join(", ")+(cs.length===1?" citato in una card":" citato in "+cs.length+" card"),cand:cs.slice(0,3).map(c=>({c,s:1}))}:
+      {k:"new",why:"ticket "+codes.join(", ")+" non citato in nessuna card",cand:[]}}}
+  finally{S.mail.tkBusy=false}
+  if(changed)renderMail();
+}
 async function mailLoad(){
   if(!ML_URL||!auth.token||S.mail.busy)return;S.mail.busy=true;renderMail();
   try{const r=await fetch(ML_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({token:auth.token,action:"list"})});
     if(!r.ok)throw new Error(r.status===401?"Il tuo accesso non è stato riconosciuto dal servizio posta.":"Il servizio posta ha risposto con un errore ("+r.status+").");
-    const j=await r.json();S.mail.rows=arr(j.mails);S.mail.total=j.total||S.mail.rows.length;S.mail.at=new Date();S.mail.err="";for(const m of S.mail.rows)m._p=null}
+    const j=await r.json();S.mail.rows=arr(j.mails);S.mail.total=j.total||S.mail.rows.length;S.mail.at=new Date();S.mail.err="";for(const m of S.mail.rows){m._p=null;m._tk=false}}
   catch(e){S.mail.err=e&&e.message&&!/Failed to fetch/i.test(e.message)?e.message:"Il servizio posta non è raggiungibile in questo momento."}
   S.mail.busy=false;renderMail();
 }
 const MK={upd:["Aggiornamento",""],dub:["Dubbio","mid"],new:["Nuova card?","hi"]};
 function renderMail(){
   if(!$("mRows"))return;const rows=S.mail.rows;
-  if(S.loaded)for(const m of rows)if(!m._p)m._p=mailMatch(m);
+  if(S.loaded){for(const m of rows)if(!m._p){m._p=mailMatch(m);m._tk=false}if(rows.some(m=>!m._tk&&TKRE.test(m.subject||"")))setTimeout(mailTickets,0);TKRE.lastIndex=0}
   const cnt={upd:0,dub:0,new:0};for(const m of rows)if(m._p)cnt[m._p.k]++;
   $("tabMn").textContent=rows.length?"("+rows.length+")":"";
   $("mN").textContent=rows.length||"–";$("mNs").textContent=S.mail.total>rows.length?"le ultime "+rows.length+" di "+S.mail.total:"\u00a0";
@@ -1068,7 +1088,7 @@ function renderMail(){
       (p?'<span class="pill '+MK[p.k][1]+'">'+MK[p.k][0]+'</span><div class="sub">'+esc(p.why)+"</div>":'<span class="sub">in attesa delle card</span>')+"</td><td>"+
       (p&&p.cand.length?p.cand.map(x=>'<span class="mcand">'+(x.c.url?'<a href="'+esc(x.c.url)+'" target="_blank" rel="noopener">'+esc(x.c.name)+"</a>":esc(x.c.name))+' <span class="sub">'+esc(x.c.list||"")+" · "+Math.round(x.s*100)+"%</span></span>").join(""):'<span class="sub">nessuna</span>')+"</td></tr>"}).join(""):
     '<tr><td colspan="5" class="empty">'+(S.mail.busy?"Lettura della posta in corso…":S.mail.err?esc(S.mail.err):rows.length?"Nessuna mail corrisponde ai filtri scelti.":"Nessuna mail letta finora.")+"</td></tr>";
-  $("mNote").textContent=(S.mail.at?"Posta letta alle "+tfmt.format(S.mail.at)+". ":"")+"Qui la posta è in sola lettura: n8n la legge da info@ senza segnarla come letta e senza scaricare gli allegati. La proposta nasce dal confronto tra l'oggetto e i nomi di tutte le card aperte della bacheca; non è ancora intervenuto nessun modello e da qui non parte nulla verso Trello.";
+  $("mNote").textContent=(S.mail.at?"Posta letta alle "+tfmt.format(S.mail.at)+". ":"")+"Qui la posta è in sola lettura: n8n la legge da info@ senza segnarla come letta e senza scaricare gli allegati. La proposta nasce dal confronto tra l'oggetto e i nomi di tutte le card aperte della bacheca; se l'oggetto contiene un codice ticket (per esempio INC0747983) il codice viene cercato su Trello in nome, descrizione e commenti delle card; non è ancora intervenuto nessun modello e da qui non parte nulla verso Trello.";
 }
 
 /* ---------- registro degli invii ---------- */
