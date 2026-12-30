@@ -379,6 +379,10 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 .sc input[name=scPick]{appearance:none;-webkit-appearance:none;width:15px;height:15px;border:1.5px solid var(--muted);border-radius:50%;margin:0 6px 0 0;vertical-align:-2px;cursor:pointer}
 .sc input[name=scPick]:checked{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px var(--panel)}
 .sc label{cursor:pointer}
+.sc .scW{display:block;font-size:12px;font-weight:400;color:var(--ink);margin-top:2px}
+.sc .scW.off{color:var(--crit)}
+.sc .scW.off b{background:var(--crit-soft);border-radius:3px;padding:0 4px}
+.sc .sub{display:block;font-weight:400}
 .sc .scO{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 6px;font-size:12px;font-weight:500;color:var(--accent);text-decoration:none;white-space:nowrap;margin-left:4px}
 .sc .scO:hover{border-color:var(--accent);background:var(--accent-soft)}
 .sc.hd{font:600 12px var(--f-d);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
@@ -661,10 +665,11 @@ function buildSchedule(){
     if(items.length)out.push({p,items,end:items[items.length-1].du,skip:[...S.cards.values()].filter(c=>c.kind==="tech"&&c.list===p.oid&&!c.complete&&(!c.f||pendingOn(c))).length})}
   return out;
 }
+const wlong=new Intl.DateTimeFormat("it-IT",{weekday:"long"});
 const ymd=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const eraTxt=(iso)=>"era "+(iso?dfmt.format(new Date(iso)):"vuota");
 function schedRow(x){
-  const dt=(k,d,ch,old)=>'<span class="'+(ch?"chg":"")+'"><input type="date" class="scD" data-id="'+esc(x.c.oid)+'" data-k="'+k+'" value="'+ymd(d)+'" aria-label="'+(k==="st"?"Inizio":"Scadenza")+'"><span class="sub">'+esc(dlong.format(d).split(" ")[0])+(ch?" · "+esc(eraTxt(old)):"")+"</span></span>";
+  const dt=(k,d,ch,old)=>'<span class="'+(ch?"chg":"")+'"><input type="date" class="scD" data-id="'+esc(x.c.oid)+'" data-k="'+k+'" value="'+ymd(d)+'" aria-label="'+(k==="st"?"Inizio":"Scadenza")+'"><span class="scW'+(isWork(d)?"":" off")+'"><b>'+esc(wlong.format(d))+"</b>"+(isWork(d)?"":" · non lavorativo")+'</span><span class="sub">'+(ch?esc(eraTxt(old)):"invariata")+"</span></span>";
   return'<div class="sc" data-row="'+esc(x.c.oid)+'"><span><label><input type="checkbox" name="scPick"'+(x.pick?" checked":"")+' value="'+esc(x.c.oid)+'"> '+esc(x.c.name)+"</label>"+(x.c.url?' <a class="scO" href="'+esc(x.c.url)+'" target="_blank" rel="noopener" title="Apri la card su Trello">Apri</a>':"")+'</span><span class="num">'+nf.format(x.h)+(x.noEff?" ?":"")+"</span>"+dt("st",x.st,x.chS,x.c.start)+dt("du",x.du,x.chD,x.c.due)+"</div>";
 }
 function openSchedule(){
