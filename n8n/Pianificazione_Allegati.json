@@ -1,0 +1,1229 @@
+{
+ "name": "Pianificazione_Allegati",
+ "nodes": [
+  {
+   "parameters": {
+    "mailbox": "INBOX",
+    "postProcessAction": "nothing",
+    "downloadAttachments": false,
+    "format": "raw",
+    "options": {
+     "customEmailConfig": "[\"UNSEEN\", [\"SINCE\", \"December 30, 2026\"]]",
+     "forceReconnect": 60
+    }
+   },
+   "type": "n8n-nodes-base.emailReadImap",
+   "typeVersion": 2,
+   "position": [
+    0,
+    -700
+   ],
+   "name": "Posta originale",
+   "id": "posta-originale",
+   "credentials": {
+    "imap": {
+     "id": "Osp9btKVRQNkoJ9p",
+     "name": "IMAP account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "jsCode": "const out = [];\nfor (const item of $input.all()) {\n  const raw = item.json && item.json.raw;\n  if (typeof raw !== 'string' || !raw) continue;\n  const looks64 = /^[A-Za-z0-9_\\-+/=\\s]+$/.test(raw.slice(0, 4000)) && !/^[\\w-]+:/m.test(raw.slice(0, 400));\n  const buf = looks64 ? Buffer.from(raw.replace(/\\s+/g, '').replace(/-/g, '+').replace(/_/g, '/'), 'base64') : Buffer.from(raw, 'utf8');\n  if (!buf.length || buf.length > 24 * 1024 * 1024) continue;\n  const head = buf.slice(0, 60000).toString('latin1');\n  const hdr = head.split(/\\r?\\n\\r?\\n/)[0];\n  const mid = /^message-id:\\s*(<[^>\\r\\n]+>)/im.exec(hdr);\n  if (!mid) continue;\n  out.push({ json: { msg_id: mid[1].slice(0, 300), b64: buf.toString('base64'), size: buf.length, name: 'mail_' + Date.now() + '_' + Math.floor(Math.random() * 1e6) + '.eml' } });\n}\nreturn out;"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    -700
+   ],
+   "name": "Prepara file",
+   "id": "prepara-file"
+  },
+  {
+   "parameters": {
+    "operation": "toBinary",
+    "sourceProperty": "b64",
+    "options": {
+     "fileName": "={{ $json.name }}",
+     "mimeType": "message/rfc822"
+    }
+   },
+   "type": "n8n-nodes-base.convertToFile",
+   "typeVersion": 1.1,
+   "position": [
+    440,
+    -700
+   ],
+   "name": "Crea file",
+   "id": "crea-file"
+  },
+  {
+   "parameters": {
+    "resource": "file",
+    "operation": "upload",
+    "inputDataFieldName": "data",
+    "name": "={{ $('Prepara file').item.json.name }}",
+    "driveId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "My Drive"
+    },
+    "folderId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "18kjXtNB2d-iZpRHq29hqpscfpGf22iGb"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.googleDrive",
+   "typeVersion": 3,
+   "position": [
+    660,
+    -700
+   ],
+   "name": "Carica su Drive",
+   "id": "carica-su-drive",
+   "credentials": {
+    "googleDriveOAuth2Api": {
+     "id": "QKOp2ShuqiYoAFhD",
+     "name": "Google Drive account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "Jwc6ltNFGwa9REiH",
+     "cachedResultName": "mail_file"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "msg_id": "={{ $('Prepara file').item.json.msg_id }}",
+      "file_id": "={{ $json.id }}",
+      "stato": "su",
+      "at": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "file_id",
+       "displayName": "file_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "stato",
+       "displayName": "stato",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "at",
+       "displayName": "at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    }
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    880,
+    -700
+   ],
+   "name": "Scrivi su",
+   "id": "scrivi-su"
+  },
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "pianificazione-allegato",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "https://pianificazione.thetagroup.it"
+    }
+   },
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "name": "Webhook",
+   "id": "webhook",
+   "webhookId": "pianificazione-allegato"
+  },
+  {
+   "parameters": {
+    "jsCode": "const raw = $input.first().json.body;\nlet b = raw;\nif (typeof raw === 'string') { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\nif (!b || typeof b !== 'object') b = {};\nconst token = typeof b.token === 'string' && /^[0-9a-zA-Z]{20,200}$/.test(b.token) ? b.token : '';\nconst action = b.action === 'attach' ? 'attach' : b.action === 'drop' ? 'drop' : b.action === 'has' ? 'has' : '';\nconst msg_id = typeof b.msg_id === 'string' ? b.msg_id.slice(0, 300) : '';\nconst card_id = /^[0-9a-f]{24}$/.test(b.card_id || '') ? b.card_id : '';\nconst name = String(b.name || 'mail.eml').replace(/[\\\\/:*?\"<>|\\r\\n\\t]+/g, ' ').slice(0, 140) || 'mail.eml';\nreturn [{ json: { token, action, msg_id, card_id, name, valid: !!token && !!action && !!msg_id && (action !== 'attach' || !!card_id) } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ],
+   "name": "Leggi richiesta",
+   "id": "leggi-richiesta"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Richiesta valida",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    0
+   ],
+   "name": "Richiesta valida",
+   "id": "richiesta-valida"
+  },
+  {
+   "parameters": {
+    "url": "=https://api.trello.com/1/tokens/{{ $json.token }}/member",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    -100
+   ],
+   "name": "Chi e",
+   "id": "chi-e"
+  },
+  {
+   "parameters": {
+    "url": "https://api.trello.com/1/boards/jIAoPknN/members",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    -100
+   ],
+   "name": "Membri bacheca",
+   "id": "membri-bacheca"
+  },
+  {
+   "parameters": {
+    "jsCode": "const who = $('Chi e').first().json;\nconst board = $('Membri bacheca').first().json;\nconst me = who.statusCode === 200 && who.body && who.body.id ? who.body : null;\nconst members = board.statusCode === 200 && Array.isArray(board.body) ? board.body : [];\nreturn [{ json: { ok: !!me && members.some(m => m.id === me.id) } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    -100
+   ],
+   "name": "Controllo",
+   "id": "controllo"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Autorizzato",
+       "leftValue": "={{ $json.ok }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1320,
+    -100
+   ],
+   "name": "Autorizzato",
+   "id": "autorizzato"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "Jwc6ltNFGwa9REiH",
+     "cachedResultName": "mail_file"
+    },
+    "returnAll": true
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    1540,
+    -200
+   ],
+   "name": "Leggi file",
+   "id": "leggi-file",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "jsCode": "const req = $('Leggi richiesta').first().json;\nconst rows = $input.all().map(i => i.json).filter(r => r && r.msg_id === req.msg_id && r.file_id).sort((a, b) => Number(a.id) - Number(b.id));\nconst gone = new Set(rows.filter(r => r.stato === 'via').map(r => r.file_id));\nconst live = rows.filter(r => r.stato === 'su' && !gone.has(r.file_id));\nconst f = live.length ? live[live.length - 1] : null;\nreturn [{ json: { found: !!f, file_id: f ? f.file_id : '', action: req.action, card_id: req.card_id, name: req.name, msg_id: req.msg_id } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1760,
+    -200
+   ],
+   "name": "Trova file",
+   "id": "trova-file"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "File presente",
+       "leftValue": "={{ $json.found && $json.action !== 'has' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1980,
+    -200
+   ],
+   "name": "File presente",
+   "id": "file-presente"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Da allegare",
+       "leftValue": "={{ $json.action === 'attach' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2200,
+    -300
+   ],
+   "name": "Da allegare",
+   "id": "da-allegare"
+  },
+  {
+   "parameters": {
+    "resource": "file",
+    "operation": "download",
+    "fileId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "={{ $json.file_id }}"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.googleDrive",
+   "typeVersion": 3,
+   "position": [
+    2420,
+    -400
+   ],
+   "name": "Scarica da Drive",
+   "id": "scarica-da-drive",
+   "credentials": {
+    "googleDriveOAuth2Api": {
+     "id": "QKOp2ShuqiYoAFhD",
+     "name": "Google Drive account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "=https://api.trello.com/1/cards/{{ $('Trova file').first().json.card_id }}/attachments",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "sendBody": true,
+    "contentType": "multipart-form-data",
+    "bodyParameters": {
+     "parameters": [
+      {
+       "parameterType": "formBinaryData",
+       "name": "file",
+       "inputDataFieldName": "data"
+      },
+      {
+       "name": "name",
+       "value": "={{ $('Trova file').first().json.name }}"
+      },
+      {
+       "name": "mimeType",
+       "value": "message/rfc822"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2640,
+    -400
+   ],
+   "name": "Allega a Trello",
+   "id": "allega-a-trello"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Allegato riuscito",
+       "leftValue": "={{ $json.statusCode === 200 }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    2860,
+    -400
+   ],
+   "name": "Allegato riuscito",
+   "id": "allegato-riuscito"
+  },
+  {
+   "parameters": {
+    "resource": "file",
+    "operation": "deleteFile",
+    "fileId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "={{ $('Trova file').first().json.file_id }}"
+    },
+    "options": {
+     "deletePermanently": true
+    }
+   },
+   "type": "n8n-nodes-base.googleDrive",
+   "typeVersion": 3,
+   "position": [
+    3080,
+    -300
+   ],
+   "name": "Cancella da Drive",
+   "id": "cancella-da-drive",
+   "credentials": {
+    "googleDriveOAuth2Api": {
+     "id": "QKOp2ShuqiYoAFhD",
+     "name": "Google Drive account"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "Jwc6ltNFGwa9REiH",
+     "cachedResultName": "mail_file"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "msg_id": "={{ $('Trova file').first().json.msg_id }}",
+      "file_id": "={{ $('Trova file').first().json.file_id }}",
+      "stato": "via",
+      "at": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "file_id",
+       "displayName": "file_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "stato",
+       "displayName": "stato",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "at",
+       "displayName": "at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    }
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    3300,
+    -300
+   ],
+   "name": "Scrivi via",
+   "id": "scrivi-via"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": true, \"attached\": $('Trova file').first().json.action === 'attach', \"dropped\": $('Trova file').first().json.action === 'drop' } }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    3520,
+    -300
+   ],
+   "name": "Risposta fatto",
+   "id": "risposta-fatto"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": true, \"attached\": false, \"trello\": $json.statusCode } }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    3080,
+    -520
+   ],
+   "name": "Risposta rifiutato",
+   "id": "risposta-rifiutato"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": true, \"attached\": false, \"found\": $json.found } }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    2200,
+    -80
+   ],
+   "name": "Risposta assente",
+   "id": "risposta-assente"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"non autorizzato\" } }}",
+    "options": {
+     "responseCode": 401
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1540,
+    60
+   ],
+   "name": "Risposta non autorizzato",
+   "id": "risposta-non-autorizzato"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"richiesta non valida\" } }}",
+    "options": {
+     "responseCode": 400
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    660,
+    160
+   ],
+   "name": "Risposta non valida",
+   "id": "risposta-non-valida"
+  },
+  {
+   "parameters": {
+    "rule": {
+     "interval": [
+      {
+       "triggerAtHour": 3,
+       "triggerAtMinute": 17
+      }
+     ]
+    }
+   },
+   "type": "n8n-nodes-base.scheduleTrigger",
+   "typeVersion": 1.2,
+   "position": [
+    0,
+    500
+   ],
+   "name": "Ogni notte",
+   "id": "ogni-notte"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "Jwc6ltNFGwa9REiH",
+     "cachedResultName": "mail_file"
+    },
+    "returnAll": true
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    220,
+    500
+   ],
+   "name": "Leggi file pulizia",
+   "id": "leggi-file-pulizia",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r && r.file_id);\nconst gone = new Set(rows.filter(r => r.stato === 'via').map(r => r.file_id));\nconst limit = Date.now() - 7 * 864e5;\nreturn rows.filter(r => r.stato === 'su' && !gone.has(r.file_id) && new Date(r.at).getTime() < limit).map(r => ({ json: { file_id: r.file_id, msg_id: r.msg_id } }));"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    440,
+    500
+   ],
+   "name": "Vecchi di 7 giorni",
+   "id": "vecchi-di-7-giorni"
+  },
+  {
+   "parameters": {
+    "resource": "file",
+    "operation": "deleteFile",
+    "fileId": {
+     "__rl": true,
+     "mode": "id",
+     "value": "={{ $json.file_id }}"
+    },
+    "options": {
+     "deletePermanently": true
+    }
+   },
+   "type": "n8n-nodes-base.googleDrive",
+   "typeVersion": 3,
+   "position": [
+    660,
+    500
+   ],
+   "name": "Cancella vecchio",
+   "id": "cancella-vecchio",
+   "credentials": {
+    "googleDriveOAuth2Api": {
+     "id": "QKOp2ShuqiYoAFhD",
+     "name": "Google Drive account"
+    }
+   },
+   "onError": "continueRegularOutput"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "Jwc6ltNFGwa9REiH",
+     "cachedResultName": "mail_file"
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "msg_id": "={{ $('Vecchi di 7 giorni').item.json.msg_id }}",
+      "file_id": "={{ $('Vecchi di 7 giorni').item.json.file_id }}",
+      "stato": "via",
+      "at": "={{ $now.toISO() }}"
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "msg_id",
+       "displayName": "msg_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "file_id",
+       "displayName": "file_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "stato",
+       "displayName": "stato",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "at",
+       "displayName": "at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
+    }
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    880,
+    500
+   ],
+   "name": "Scrivi via pulizia",
+   "id": "scrivi-via-pulizia"
+  }
+ ],
+ "connections": {
+  "Posta originale": {
+   "main": [
+    [
+     {
+      "node": "Prepara file",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepara file": {
+   "main": [
+    [
+     {
+      "node": "Crea file",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Crea file": {
+   "main": [
+    [
+     {
+      "node": "Carica su Drive",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Carica su Drive": {
+   "main": [
+    [
+     {
+      "node": "Scrivi su",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Leggi richiesta",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi richiesta": {
+   "main": [
+    [
+     {
+      "node": "Richiesta valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Richiesta valida": {
+   "main": [
+    [
+     {
+      "node": "Chi e",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Chi e": {
+   "main": [
+    [
+     {
+      "node": "Membri bacheca",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Membri bacheca": {
+   "main": [
+    [
+     {
+      "node": "Controllo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Controllo": {
+   "main": [
+    [
+     {
+      "node": "Autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Autorizzato": {
+   "main": [
+    [
+     {
+      "node": "Leggi file",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi file": {
+   "main": [
+    [
+     {
+      "node": "Trova file",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Trova file": {
+   "main": [
+    [
+     {
+      "node": "File presente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "File presente": {
+   "main": [
+    [
+     {
+      "node": "Da allegare",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta assente",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Da allegare": {
+   "main": [
+    [
+     {
+      "node": "Scarica da Drive",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Cancella da Drive",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Scarica da Drive": {
+   "main": [
+    [
+     {
+      "node": "Allega a Trello",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Allega a Trello": {
+   "main": [
+    [
+     {
+      "node": "Allegato riuscito",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Allegato riuscito": {
+   "main": [
+    [
+     {
+      "node": "Cancella da Drive",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta rifiutato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Cancella da Drive": {
+   "main": [
+    [
+     {
+      "node": "Scrivi via",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Scrivi via": {
+   "main": [
+    [
+     {
+      "node": "Risposta fatto",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Ogni notte": {
+   "main": [
+    [
+     {
+      "node": "Leggi file pulizia",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi file pulizia": {
+   "main": [
+    [
+     {
+      "node": "Vecchi di 7 giorni",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Vecchi di 7 giorni": {
+   "main": [
+    [
+     {
+      "node": "Cancella vecchio",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Cancella vecchio": {
+   "main": [
+    [
+     {
+      "node": "Scrivi via pulizia",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "all",
+  "saveManualExecutions": false
+ },
+ "active": false
+}
