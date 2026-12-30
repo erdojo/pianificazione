@@ -1,0 +1,369 @@
+{
+ "name": "Pianificazione_Stato",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "pianificazione-stato",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "https://pianificazione.thetagroup.it"
+    }
+   },
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "name": "Webhook",
+   "id": "webhook",
+   "webhookId": "pianificazione-stato"
+  },
+  {
+   "parameters": {
+    "jsCode": "const raw = $input.first().json.body;\nlet b = raw;\nif (typeof raw === 'string') { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\nif (!b || typeof b !== 'object') b = {};\nconst token = typeof b.token === 'string' && /^[0-9a-zA-Z]{20,200}$/.test(b.token) ? b.token : '';\nconst action = ['get', 'plan_patch', 'plan_clear', 'cfg_set'].includes(b.action) ? b.action : '';\nconst idOk = v => typeof v === 'string' && /^[0-9a-f]{24}$/.test(v);\nlet changes = null, value = null, valid = !!token && !!action;\nif (action === 'plan_patch') {\n  changes = {};\n  const src = b.changes && typeof b.changes === 'object' ? b.changes : {};\n  for (const k of Object.keys(src).slice(0, 2000)) { if (!idOk(k)) continue; const v = src[k]; if (v === null || v === '') changes[k] = null; else if (idOk(v)) changes[k] = v; }\n  if (!Object.keys(changes).length) valid = false;\n}\nif (action === 'cfg_set') {\n  if (b.value && typeof b.value === 'object' && !Array.isArray(b.value) && JSON.stringify(b.value).length <= 100000) value = b.value; else valid = false;\n}\nreturn [{ json: { token, action, changes, value, valid } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ],
+   "name": "Leggi richiesta",
+   "id": "leggi-richiesta"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Richiesta valida",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    0
+   ],
+   "name": "Richiesta valida",
+   "id": "richiesta-valida"
+  },
+  {
+   "parameters": {
+    "url": "=https://api.trello.com/1/tokens/{{ $json.token }}/member",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    -100
+   ],
+   "name": "Chi e",
+   "id": "chi-e"
+  },
+  {
+   "parameters": {
+    "url": "https://api.trello.com/1/boards/jIAoPknN/members",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    -100
+   ],
+   "name": "Membri bacheca",
+   "id": "membri-bacheca"
+  },
+  {
+   "parameters": {
+    "jsCode": "const who = $('Chi e').first().json;\nconst board = $('Membri bacheca').first().json;\nconst me = who.statusCode === 200 && who.body && who.body.id ? who.body : null;\nconst members = board.statusCode === 200 && Array.isArray(board.body) ? board.body : [];\nconst ok = !!me && members.some(m => m.id === me.id);\nreturn [{ json: { ok, who: me ? String(me.fullName || '') : '', username: me ? String(me.username || '') : '' } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    -100
+   ],
+   "name": "Controllo",
+   "id": "controllo"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Autorizzato",
+       "leftValue": "={{ $json.ok }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1320,
+    -100
+   ],
+   "name": "Autorizzato",
+   "id": "autorizzato"
+  },
+  {
+   "parameters": {
+    "jsCode": "const req = $('Leggi richiesta').first().json;\nconst me = $input.first().json;\nconst sd = $getWorkflowStaticData('global');\nconst plan = Object.assign({}, sd.plan || {});\nconst now = new Date().toISOString();\nif (req.action === 'plan_patch') {\n  for (const [k, v] of Object.entries(req.changes || {})) { if (v) plan[k] = { to: v, by: me.who, at: now }; else delete plan[k]; }\n  sd.plan = plan; sd.planBy = me.who; sd.planAt = now;\n} else if (req.action === 'plan_clear') {\n  sd.plan = {}; sd.planBy = me.who; sd.planAt = now;\n} else if (req.action === 'cfg_set') {\n  sd.cfg = { value: req.value, by: me.who, at: now };\n}\nreturn [{ json: { ok: true, plan: sd.plan || {}, planBy: sd.planBy || '', planAt: sd.planAt || '', cfg: sd.cfg || null } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1540,
+    -200
+   ],
+   "name": "Stato",
+   "id": "stato"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ $json }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1760,
+    -200
+   ],
+   "name": "Risposta stato",
+   "id": "risposta-stato"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"non autorizzato\" } }}",
+    "options": {
+     "responseCode": 401
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1540,
+    60
+   ],
+   "name": "Risposta non autorizzato",
+   "id": "risposta-non-autorizzato"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"richiesta non valida\" } }}",
+    "options": {
+     "responseCode": 400
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    660,
+    160
+   ],
+   "name": "Risposta non valida",
+   "id": "risposta-non-valida"
+  }
+ ],
+ "connections": {
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Leggi richiesta",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi richiesta": {
+   "main": [
+    [
+     {
+      "node": "Richiesta valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Richiesta valida": {
+   "main": [
+    [
+     {
+      "node": "Chi e",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Chi e": {
+   "main": [
+    [
+     {
+      "node": "Membri bacheca",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Membri bacheca": {
+   "main": [
+    [
+     {
+      "node": "Controllo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Controllo": {
+   "main": [
+    [
+     {
+      "node": "Autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Autorizzato": {
+   "main": [
+    [
+     {
+      "node": "Stato",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Stato": {
+   "main": [
+    [
+     {
+      "node": "Risposta stato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "none",
+  "saveManualExecutions": false
+ },
+ "active": false
+}
