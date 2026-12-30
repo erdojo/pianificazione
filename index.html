@@ -1056,12 +1056,13 @@ $("bRefresh").onclick=()=>loadAll();
 $("bPropose").onclick=()=>{if(S.loaded)propose()};
 $("bClear").onclick=()=>{const b=$("bClear");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Conferma: azzera per tutti";setTimeout(()=>{b.dataset.arm="";b.textContent="Azzera piano"},5000);return}
   b.dataset.arm="";b.textContent="Azzera piano";S.plan={};savePlan();renderAll(true);setStatus("Piano azzerato per tutti. Su Trello non è cambiato nulla.")};
-/* allineamento con i colleghi: ogni 8 secondi nel tab Pianificazione, ogni 60 altrove, e subito quando si torna sulla pagina */
-let stLast=0;
-function stTick(force){const fast=location.hash==="#pianificazione",now=Date.now();
-  if(document.hidden||S.busy||S.pushing||!S.loaded||!S.st.srv)return;if(!force&&now-stLast<(fast?8000:60000))return;stLast=now;
+/* allineamento con i colleghi: ogni secondo nel tab Pianificazione mentre si lavora, ogni 8 dopo due minuti senza toccare la pagina, ogni 60 negli altri tab */
+let stLast=0,actLast=Date.now();
+for(const ev of["pointerdown","keydown","wheel","pointermove"])addEventListener(ev,()=>{actLast=Date.now()},{passive:true});
+function stTick(force){const now=Date.now(),gap=location.hash!=="#pianificazione"?60000:now-actLast<120000?1000:8000;
+  if(document.hidden||S.busy||S.pushing||S.st.busy||!S.loaded||!S.st.srv)return;if(!force&&now-stLast<gap)return;stLast=now;
   const before=JSON.stringify(S.plan);stLoad().then(()=>{if(S.loaded&&JSON.stringify(S.plan)!==before)renderAll(false)})}
-setInterval(()=>stTick(false),2000);
+setInterval(()=>stTick(false),500);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)stTick(true)});
 for(const[id,u]of[["uH","h"],["uN","n"]])$(id).onclick=()=>{S.unit=u;$("uH").setAttribute("aria-pressed",u==="h");$("uN").setAttribute("aria-pressed",u==="n");if(S.loaded)renderQuad()};
 for(const id of["cWho","cQ","cStato","cImp","cTipo","cSort"])$(id).addEventListener("input",()=>{if(S.loaded)renderCol()});
