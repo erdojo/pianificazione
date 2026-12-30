@@ -437,7 +437,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-161515";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-161614";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -533,7 +533,7 @@ async function loadAll(){
     const cards=new Map();
     for(const r of arr(raw)){const x=byId[r.idList];if(!x)continue;const k=mkCard(r,x[0],x[1]);cards.set(k.oid,k)}
     const lname={};for(const l of arr(lists))lname[l.id]=String(l.name||"").trim();
-    S.all=arr(raw).map(r=>({id:r.id,name:String(r.name||""),url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",list:lname[r.idList]||""}));S.lname=lname;S.mail.idx=null;for(const m of S.mail.rows){m._p=null;m._tk=false}
+    S.all=arr(raw).map(r=>({id:r.id,name:String(r.name||""),url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",list:lname[r.idList]||"",last:r.dateLastActivity||""}));S.lname=lname;S.mail.idx=null;for(const m of S.mail.rows){m._p=null;m._tk=false}
     S.cards=cards;S.loaded=true;S.loadedAt=new Date();S.nRaw=arr(raw).length;S.nCf=arr(cfs).length;S.actAll=null;S.act={};
     await stLoad();
     for(const k of Object.keys(S.plan)){const c=cards.get(k);if(!c||c.kind!=="todo"||!S.tech.some(p=>p.oid===S.plan[k]))delete S.plan[k]}
@@ -1036,7 +1036,8 @@ function mailIndex(){
 function mailMatch(m){
   const ix=mailIndex(),w=coreSubj(m.subject),tk=[...new Set(sigTok(w))],tot=tk.reduce((a,x)=>a+tokW(x),0);
   const exact=(ix.core.get(w.join(" "))||[]).map(i=>({c:ix.cards[i],s:1}));
-  if(exact.length)return{k:"upd",why:"oggetto uguale al nome della card",cand:exact.slice(0,3)};
+  if(exact.length===1)return{k:"upd",why:"oggetto uguale al nome della card",cand:exact};
+  if(exact.length>1)return{k:"dub",why:exact.length+" card diverse hanno questo stesso nome: scegli quale",cand:exact.sort((a,b)=>String(b.c.last||"").localeCompare(String(a.c.last||""))).slice(0,4)};
   if(!tot)return{k:"new",why:"oggetto senza parole utili al confronto",cand:[]};
   const acc=new Map();for(const t of tk){const l=ix.inv.get(t);if(!l||l.length>400)continue;for(const i of l)acc.set(i,(acc.get(i)||0)+tokW(t))}
   const cand=[...acc].map(([i,v])=>{const c=ix.cards[i],ct=[...c._t].reduce((a,x)=>a+tokW(x),0)||1;return{c,s:Math.min(v/tot,1)*.7+Math.min(v/ct,1)*.3,num:tk.some(t=>/\d/.test(t)&&c._t.has(t))}}).sort((a,b)=>b.s-a.s).slice(0,3);
@@ -1087,7 +1088,7 @@ function renderMail(){
   $("mRows").innerHTML=xs.length?xs.slice(0,300).map(m=>{const p=m._p,d=new Date(m.date),nm=String(m.from||"").replace(/<[^>]*>/g,"").replace(/"/g,"").trim()||m.from,ad=(/<([^>]+)>/.exec(m.from||"")||[])[1]||"";
     return"<tr><td>"+esc(dfmt.format(d)+" "+tfmt.format(d))+"</td><td>"+esc(nm)+'<div class="sub">'+esc(ad)+"</div></td><td><b>"+esc(m.subject||"(senza oggetto)")+"</b>"+(m.body?"<details><summary>leggi il testo</summary><div class=\"mbody\">"+esc(m.body)+"</div></details>":"")+"</td><td>"+
       (p?'<span class="pill '+MK[p.k][1]+'">'+MK[p.k][0]+'</span><div class="sub">'+esc(p.why)+"</div>":'<span class="sub">in attesa delle card</span>')+"</td><td>"+
-      (p&&p.cand.length?p.cand.map(x=>'<span class="mcand">'+(x.c.url?'<a href="'+esc(x.c.url)+'" target="_blank" rel="noopener">'+esc(x.c.name)+"</a>":esc(x.c.name))+' <span class="sub">'+esc(x.c.list||"")+" · "+Math.round(x.s*100)+"%</span></span>").join(""):'<span class="sub">nessuna</span>')+"</td></tr>"}).join(""):
+      (p&&p.cand.length?p.cand.map(x=>'<span class="mcand">'+(x.c.url?'<a href="'+esc(x.c.url)+'" target="_blank" rel="noopener">'+esc(x.c.name)+"</a>":esc(x.c.name))+' <span class="sub">'+esc([x.c.list,x.c.last&&"ultima attività "+dfmt.format(new Date(x.c.last)),Math.round(x.s*100)+"%"].filter(Boolean).join(" · "))+"</span></span>").join(""):'<span class="sub">nessuna</span>')+"</td></tr>"}).join(""):
     '<tr><td colspan="5" class="empty">'+(S.mail.busy?"Lettura della posta in corso…":S.mail.err?esc(S.mail.err):rows.length?"Nessuna mail corrisponde ai filtri scelti.":"Nessuna mail letta finora.")+"</td></tr>";
   $("mNote").textContent=(S.mail.at?"Posta letta alle "+tfmt.format(S.mail.at)+". ":"")+"Qui la posta è in sola lettura: n8n la legge da info@ senza segnarla come letta e senza scaricare gli allegati. La proposta nasce dal confronto tra l'oggetto e i nomi di tutte le card aperte della bacheca; se l'oggetto contiene un codice ticket (per esempio INC0747983) il codice viene cercato su Trello in nome, descrizione e commenti delle card; non è ancora intervenuto nessun modello e da qui non parte nulla verso Trello.";
 }
