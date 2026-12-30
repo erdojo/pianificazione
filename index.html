@@ -55,7 +55,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:var(--p
   <div>
     <h1>Pianificazione Lavori In Corso</h1>
     <div class="sub" id="fresh">Dati non ancora letti da Trello</div>
-    <div class="sub me"><span id="me"></span><button id="bLogout">Esci</button></div>
+    <div class="sub me"><span id="me"></span><button id="bLogout">Esci</button><span id="ver"></span></div>
   </div>
   <div class="acts">
     <button id="bRefresh">Aggiorna da Trello</button>
@@ -407,6 +407,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
+const BUILD="1230-144041";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -1091,6 +1092,16 @@ $("peopleCfg").addEventListener("change",e=>{const t=e.target,oid=t.dataset.p;if
   else return;saveCfg();renderAll(true)});
 for(const id of["pQ","pStato","pTipo","pFocal","pLista","pDove","pImp"])$(id).addEventListener("input",()=>{if(S.loaded)renderPend()});
 
+/* ---------- controllo versione: se online c'è una pagina più recente, questa si ricarica da sola ---------- */
+async function verCheck(){
+  try{const v=(await fetch("version.txt?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"")).trim();
+    if(!v||v===BUILD)return;
+    const open=!$("ov").hidden||!$("ovS").hidden,a=document.activeElement,typing=a&&(a.tagName==="INPUT"||a.tagName==="SELECT");
+    if(S.pushing||S.busy||open||typing){$("ver").textContent="· nuova versione disponibile: si ricarica appena possibile";return}
+    const u=new URL(location.href);u.searchParams.set("v",v);location.replace(u.toString())}catch(e){}
+}
+setInterval(verCheck,30000);
+
 /* ---------- avvio ---------- */
 function showLogin(msg){
   $("app").hidden=true;$("login").hidden=false;
@@ -1103,7 +1114,7 @@ async function start(){
   const keepHash=/^#(quadro|pianificazione|pending|collaboratori|registro)$/.test(location.hash);
   auth.load();if(!keepHash&&location.hash)history.replaceState(null,"",location.pathname+location.search);
   if(!auth.token||location.protocol!=="https:"){showLogin();return}
-  $("login").hidden=true;$("app").hidden=false;route();loadSaved();renderLog();regLoad();
+  $("login").hidden=true;$("app").hidden=false;$("ver").textContent="· versione "+BUILD;verCheck();route();loadSaved();renderLog();regLoad();
   for(const[id,k]of[["fQ","q"],["fStato","stato"],["fSort","sort"]])$(id).value=S.filters[k];
   api("/members/me",{fields:"fullName,username"}).then(m=>{S.me=m;$("me").textContent="Accesso come "+m.fullName+" (@"+m.username+")"}).catch(()=>{});
   loadAll();
