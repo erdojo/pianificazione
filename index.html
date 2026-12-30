@@ -444,7 +444,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
         <div id="mwChg" class="sub"></div>
       </div>
     </div>
-    <div class="foot"><span class="sub" id="mwMsg" style="margin-right:auto;align-self:center"></span><button id="mwNo">Annulla</button><button id="mwYes" class="primary">Conferma</button></div>
+    <div class="foot"><span class="sub" id="mwMsg" style="margin-right:auto;align-self:center"></span><button id="mwSk" title="La mail non riguarda una card: toglila dall'elenco per tutti, senza scrivere su Trello">Scarta la mail</button><button id="mwNo">Annulla</button><button id="mwYes" class="primary">Conferma</button></div>
   </div>
 </div>
 <style>
@@ -465,7 +465,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-173408";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-173656";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -1198,7 +1198,7 @@ async function mwCard(){
 function mwPlan(){
   const w=S.mw;if(!w||w.didC)return;const k=$("mwCase").value,c=mwSel(),y=$("mwYes");w.chg=null;y.dataset.arm="";
   $("mwCard").disabled=$("mwQ").disabled=$("mwTxt").disabled=$("mwAtt").disabled=k==="scarta";
-  y.textContent=k==="scarta"?"Scarta la mail":"Scrivi sulla card";
+  y.textContent=k==="scarta"?"Scarta la mail":"Scrivi sulla card";$("mwSk").hidden=k==="scarta";
   if(k==="scarta"){$("mwChg").textContent="Nessuna scrittura su Trello: la mail viene tolta dall'elenco per tutti.";y.disabled=false;return}
   if(!c){$("mwChg").textContent="Scegli la card su cui scrivere.";y.disabled=true;return}
   if(!w.f){$("mwChg").textContent="Leggo i campi della card…";y.disabled=true;return}
@@ -1316,6 +1316,7 @@ $("mRows").addEventListener("click",async e=>{const b=e.target.closest(".mAct");
   else if(b.dataset.a==="riapri"){b.disabled=true;try{await mailDone(m,"riaperta",{});setStatus("Mail riaperta: torna tra quelle da lavorare. Quello che era stato scritto su Trello resta com'è.")}catch(x){setStatus(x.message,{err:true});b.disabled=false}}});
 $("mwNo").onclick=()=>{if(S.mw&&S.mw.busy)return;$("ovM").hidden=true;S.mw=null};
 $("mwYes").onclick=mwConfirm;
+$("mwSk").addEventListener("click",()=>{if(!S.mw||S.mw.busy||S.mw.didC)return;$("mwCase").value="scarta";$("mwCase").dispatchEvent(new Event("change"))});
 $("mwCase").addEventListener("change",()=>{if(S.mw&&$("mwTxt").dataset.auto==="1")$("mwTxt").value=mwText(S.mw.m,$("mwCase").value);mwPlan()});
 $("mwTxt").addEventListener("input",()=>{$("mwTxt").dataset.auto=""});
 $("mwCard").addEventListener("change",mwCard);
