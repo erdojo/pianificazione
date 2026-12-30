@@ -407,7 +407,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-144041";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-144553";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -943,7 +943,7 @@ function stApply(j,sent){
   const p=Object.assign({},srv);for(const k of Object.keys(loc)){if(loc[k])p[k]=loc[k];else delete p[k]}
   S.plan=p;S.st.srv=srv;S.st.meta=j.plan||{};S.st.ok=true;S.st.err=false;S.st.at=new Date();ls.set("lic-plan-v1",S.plan);
   if(j.cfg&&j.cfg.value&&!S.st.cfgDirty){mergeCfg(j.cfg.value);ls.set("lic-cfg-v1",S.cfg);S.st.cfgBy=j.cfg.by||"";S.st.cfgAt=j.cfg.at||""}
-  if(Object.keys(loc).length){clearTimeout(planT);planT=setTimeout(planSync,800)}
+  if(Object.keys(loc).length){clearTimeout(planT);planT=setTimeout(planSync,100)}
 }
 async function planSync(){
   if(!ST_URL||!auth.token)return;if(S.st.busy){S.st.again=true;return}
@@ -967,6 +967,8 @@ async function stLoad(){
     else stApply(j,first?null:S.st.srv)}
   catch(e){S.st.err=true}
   S.st.busy=false;stNote();
+  /* una modifica fatta qui mentre la lettura era in corso parte subito, senza aspettare il giro successivo */
+  if(S.st.again||(S.st.srv&&Object.keys(planDiff()).length)){S.st.again=false;clearTimeout(planT);planSync()}
 }
 function stNote(){
   const el=$("saveNote");if(!el)return;
@@ -1062,6 +1064,7 @@ let stLast=0,actLast=Date.now();
 for(const ev of["pointerdown","keydown","wheel","pointermove"])addEventListener(ev,()=>{actLast=Date.now()},{passive:true});
 function stTick(force){const now=Date.now(),gap=location.hash!=="#pianificazione"?60000:now-actLast<120000?1000:8000;
   if(document.hidden||S.busy||S.pushing||S.st.busy||!S.loaded||!S.st.srv)return;if(!force&&now-stLast<gap)return;stLast=now;
+  if(Object.keys(planDiff()).length){planSync();return}
   const before=JSON.stringify(S.plan);stLoad().then(()=>{if(S.loaded&&JSON.stringify(S.plan)!==before)renderAll(false)})}
 setInterval(()=>stTick(false),500);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)stTick(true)});
