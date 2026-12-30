@@ -1075,7 +1075,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!S.pushing){$("ov")
 for(const[id,k]of[["fQ","q"],["fStato","stato"],["fList","list"],["fImp","imp"],["fTipo","tipo"],["fSort","sort"]])
   $(id).addEventListener("input",e=>{S.filters[k]=e.target.value;if(S.loaded){compute();renderRows()}});
 $("rows").addEventListener("change",e=>{const s=e.target;if(!s.classList.contains("asg"))return;const k=s.dataset.card;
-  if(s.value)S.plan[k]=s.value;else delete S.plan[k];savePlan();
+  if(s.value)S.plan[k]=s.value;else delete S.plan[k];savePlan();s.blur();
   const tr=s.closest("tr");if(tr)tr.classList.toggle("planned",!!s.value);
   renderAll(false);refreshOpts()});
 for(const[id,k]of[["wLoad","load"],["wSkill","skill"],["wArea","area"]])
