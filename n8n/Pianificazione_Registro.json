@@ -1,0 +1,512 @@
+{
+ "name": "Pianificazione_Registro",
+ "nodes": [
+  {
+   "parameters": {
+    "httpMethod": "POST",
+    "path": "pianificazione-registro",
+    "responseMode": "responseNode",
+    "options": {
+     "allowedOrigins": "https://pianificazione.thetagroup.it"
+    }
+   },
+   "type": "n8n-nodes-base.webhook",
+   "typeVersion": 2,
+   "position": [
+    0,
+    0
+   ],
+   "name": "Webhook",
+   "id": "webhook",
+   "webhookId": "pianificazione-registro"
+  },
+  {
+   "parameters": {
+    "jsCode": "const raw = $input.first().json.body;\nlet b = raw;\nif (typeof raw === 'string') { try { b = JSON.parse(raw); } catch (e) { b = {}; } }\nif (!b || typeof b !== 'object') b = {};\nconst token = typeof b.token === 'string' && /^[0-9a-zA-Z]{20,200}$/.test(b.token) ? b.token : '';\nconst action = b.action === 'list' ? 'list' : b.action === 'add' ? 'add' : '';\nlet row = null;\nif (action === 'add' && b.entry && typeof b.entry === 'object') {\n  const e = b.entry;\n  const kind = e.kind === 'dates' ? 'dates' : e.kind === 'move' ? 'move' : '';\n  const items = Array.isArray(e.items) ? e.items.slice(0, 500).map(i => ({\n    id: String(i.id || '').slice(0, 40), name: String(i.name || '').slice(0, 300),\n    from: String(i.from || '').slice(0, 200), to: String(i.to || '').slice(0, 200),\n    st: ['ok', 'ko', 'un'].includes(i.st) ? i.st : 'un' })) : [];\n  if (kind && items.length) row = { entry_id: String(e.id || '').replace(/[^0-9a-z]/gi, '').slice(0, 24), at: new Date().toISOString(), kind, payload: JSON.stringify(items) };\n}\nreturn [{ json: { token, action, row, valid: !!token && !!action && (action === 'list' || !!row) } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    220,
+    0
+   ],
+   "name": "Leggi richiesta",
+   "id": "leggi-richiesta"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Richiesta valida",
+       "leftValue": "={{ $json.valid }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    440,
+    0
+   ],
+   "name": "Richiesta valida",
+   "id": "richiesta-valida"
+  },
+  {
+   "parameters": {
+    "url": "=https://api.trello.com/1/tokens/{{ $json.token }}/member",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    660,
+    -100
+   ],
+   "name": "Chi e",
+   "id": "chi-e"
+  },
+  {
+   "parameters": {
+    "url": "https://api.trello.com/1/boards/jIAoPknN/members",
+    "sendQuery": true,
+    "queryParameters": {
+     "parameters": [
+      {
+       "name": "fields",
+       "value": "fullName,username"
+      },
+      {
+       "name": "key",
+       "value": "3c57652cc8ede0762ccd73be3db3b8f4"
+      },
+      {
+       "name": "token",
+       "value": "={{ $('Leggi richiesta').first().json.token }}"
+      }
+     ]
+    },
+    "options": {
+     "response": {
+      "response": {
+       "fullResponse": true,
+       "neverError": true
+      }
+     }
+    }
+   },
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    880,
+    -100
+   ],
+   "name": "Membri bacheca",
+   "id": "membri-bacheca"
+  },
+  {
+   "parameters": {
+    "jsCode": "const req = $('Leggi richiesta').first().json;\nconst who = $('Chi e').first().json;\nconst board = $('Membri bacheca').first().json;\nconst me = who.statusCode === 200 && who.body && who.body.id ? who.body : null;\nconst members = board.statusCode === 200 && Array.isArray(board.body) ? board.body : [];\nconst ok = !!me && members.some(m => m.id === me.id);\nconst out = { ok, action: req.action };\nif (ok && req.row) Object.assign(out, req.row, { who: String(me.fullName || ''), username: String(me.username || '') });\nreturn [{ json: out }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1100,
+    -100
+   ],
+   "name": "Controllo",
+   "id": "controllo"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "Autorizzato",
+       "leftValue": "={{ $json.ok }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1320,
+    -100
+   ],
+   "name": "Autorizzato",
+   "id": "autorizzato"
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "E una scrittura",
+       "leftValue": "={{ $json.action === 'add' }}",
+       "rightValue": "",
+       "operator": {
+        "type": "boolean",
+        "operation": "true",
+        "singleValue": true
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1540,
+    -200
+   ],
+   "name": "E una scrittura",
+   "id": "e-una-scrittura"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "insert",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": ""
+    },
+    "columns": {
+     "mappingMode": "defineBelow",
+     "value": {
+      "entry_id": "={{ $json.entry_id }}",
+      "at": "={{ $json.at }}",
+      "who": "={{ $json.who }}",
+      "username": "={{ $json.username }}",
+      "kind": "={{ $json.kind }}",
+      "payload": "={{ $json.payload }}"
+     }
+    }
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    1760,
+    -300
+   ],
+   "name": "Scrivi riga",
+   "id": "scrivi-riga",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": true } }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1980,
+    -300
+   ],
+   "name": "Risposta scritto",
+   "id": "risposta-scritto"
+  },
+  {
+   "parameters": {
+    "resource": "row",
+    "operation": "get",
+    "dataTableId": {
+     "__rl": true,
+     "mode": "list",
+     "value": ""
+    },
+    "returnAll": true
+   },
+   "type": "n8n-nodes-base.dataTable",
+   "typeVersion": 1,
+   "position": [
+    1760,
+    -100
+   ],
+   "name": "Leggi righe",
+   "id": "leggi-righe",
+   "alwaysOutputData": true
+  },
+  {
+   "parameters": {
+    "jsCode": "const rows = $input.all().map(i => i.json).filter(r => r && r.entry_id);\nrows.sort((a, b) => String(b.at).localeCompare(String(a.at)));\nconst entries = rows.slice(0, 500).map(r => { let items = []; try { items = JSON.parse(r.payload); } catch (e) {} return { id: r.entry_id, at: r.at, who: r.who, user: r.username, kind: r.kind, items }; });\nreturn [{ json: { ok: true, entries } }];"
+   },
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1980,
+    -100
+   ],
+   "name": "Prepara elenco",
+   "id": "prepara-elenco"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ $json }}",
+    "options": {
+     "responseCode": 200
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    2200,
+    -100
+   ],
+   "name": "Risposta elenco",
+   "id": "risposta-elenco"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"non autorizzato\" } }}",
+    "options": {
+     "responseCode": 401
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    1540,
+    60
+   ],
+   "name": "Risposta non autorizzato",
+   "id": "risposta-non-autorizzato"
+  },
+  {
+   "parameters": {
+    "respondWith": "json",
+    "responseBody": "={{ { \"ok\": false, \"error\": \"richiesta non valida\" } }}",
+    "options": {
+     "responseCode": 400
+    }
+   },
+   "type": "n8n-nodes-base.respondToWebhook",
+   "typeVersion": 1.1,
+   "position": [
+    660,
+    160
+   ],
+   "name": "Risposta non valida",
+   "id": "risposta-non-valida"
+  }
+ ],
+ "connections": {
+  "Webhook": {
+   "main": [
+    [
+     {
+      "node": "Leggi richiesta",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi richiesta": {
+   "main": [
+    [
+     {
+      "node": "Richiesta valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Richiesta valida": {
+   "main": [
+    [
+     {
+      "node": "Chi e",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non valida",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Chi e": {
+   "main": [
+    [
+     {
+      "node": "Membri bacheca",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Membri bacheca": {
+   "main": [
+    [
+     {
+      "node": "Controllo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Controllo": {
+   "main": [
+    [
+     {
+      "node": "Autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Autorizzato": {
+   "main": [
+    [
+     {
+      "node": "E una scrittura",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Risposta non autorizzato",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "E una scrittura": {
+   "main": [
+    [
+     {
+      "node": "Scrivi riga",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Leggi righe",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Scrivi riga": {
+   "main": [
+    [
+     {
+      "node": "Risposta scritto",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Leggi righe": {
+   "main": [
+    [
+     {
+      "node": "Prepara elenco",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepara elenco": {
+   "main": [
+    [
+     {
+      "node": "Risposta elenco",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1",
+  "saveDataSuccessExecution": "none",
+  "saveDataErrorExecution": "none",
+  "saveManualExecutions": false
+ },
+ "active": false
+}
