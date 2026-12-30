@@ -231,7 +231,8 @@
     "dataTableId": {
      "__rl": true,
      "mode": "list",
-     "value": ""
+     "value": "8oOccfqPr4z2BKlG",
+     "cachedResultName": "registro_invii"
     },
     "columns": {
      "mappingMode": "defineBelow",
@@ -242,7 +243,72 @@
       "username": "={{ $json.username }}",
       "kind": "={{ $json.kind }}",
       "payload": "={{ $json.payload }}"
-     }
+     },
+     "matchingColumns": [],
+     "schema": [
+      {
+       "id": "entry_id",
+       "displayName": "entry_id",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "at",
+       "displayName": "at",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "who",
+       "displayName": "who",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "username",
+       "displayName": "username",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "kind",
+       "displayName": "kind",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      },
+      {
+       "id": "payload",
+       "displayName": "payload",
+       "required": false,
+       "defaultMatch": false,
+       "display": true,
+       "type": "string",
+       "canBeUsedToMatch": true,
+       "removed": false
+      }
+     ],
+     "attemptToConvertTypes": false,
+     "convertFieldsToString": false
     }
    },
    "type": "n8n-nodes-base.dataTable",
@@ -279,7 +345,8 @@
     "dataTableId": {
      "__rl": true,
      "mode": "list",
-     "value": ""
+     "value": "8oOccfqPr4z2BKlG",
+     "cachedResultName": "registro_invii"
     },
     "returnAll": true
    },
