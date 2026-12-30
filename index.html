@@ -656,16 +656,16 @@ function buildSchedule(){
 }
 function openSchedule(){
   const sc=buildSchedule(),all=sc.flatMap(g=>g.items),chg=all.filter(x=>x.chS||x.chD);
-  $("scP").textContent=all.length+" attività aperte rimesse in fila da oggi, per urgenza, con al massimo "+DAY_H+" ore al giorno e solo nei giorni lavorativi. "+chg.length+" cambierebbero data di inizio o scadenza (in colore). Le card con pending attivo restano fuori. Su Trello non cambia nulla finché non premi Scrivi le date su Trello: le date vengono scritte a tuo nome e le automazioni Butler legate alle scadenze partono come al solito.";
-  S.schedChg=chg;const b=$("scApply");b.dataset.arm="";b.disabled=!chg.length;b.hidden=false;b.textContent=chg.length?"Scrivi le date su "+chg.length+" card":"Nessuna data da cambiare";$("scMsg").textContent="";
+  $("scP").textContent=all.length+" attività aperte rimesse in fila da oggi, per urgenza, con al massimo "+DAY_H+" ore al giorno e solo nei giorni lavorativi. "+chg.length+" cambierebbero data di inizio o scadenza (in colore). Le card con pending attivo restano fuori. Versione di prova: scegli una sola card tra quelle in colore e scrivi le date solo su quella. Le date vengono scritte a tuo nome e le automazioni Butler legate alle scadenze partono come al solito.";
+  S.schedAll=chg;S.schedChg=[];const b=$("scApply");b.dataset.arm="";b.disabled=true;b.hidden=false;b.textContent=chg.length?"Scegli una card da aggiornare":"Nessuna data da cambiare";$("scMsg").textContent="";
   $("scL").innerHTML=sc.map(g=>'<div class="grp">'+esc(g.p.name)+" · "+g.items.length+" attività, "+esc(h(g.items.reduce((s,x)=>s+x.h,0)))+" · fine prevista "+esc(dlong.format(g.end))+(g.skip?" · "+g.skip+" escluse":"")+'</div><div class="sc hd"><span>Card</span><span class="num">Ore</span><span>Inizio</span><span>Scadenza</span></div>'+
-    g.items.map(x=>'<div class="sc"><span>'+esc(x.c.name)+'</span><span class="num">'+nf.format(x.h)+(x.noEff?" ?":"")+'</span><span class="'+(x.chS?"chg":"")+'">'+esc(dlong.format(x.st))+(x.chS?'<span class="sub"> (era '+esc(x.c.start?dfmt.format(new Date(x.c.start)):"vuota")+")</span>":"")+'</span><span class="'+(x.chD?"chg":"")+'">'+esc(dlong.format(x.du))+(x.chD?'<span class="sub"> (era '+esc(x.c.due?dfmt.format(new Date(x.c.due)):"vuota")+")</span>":"")+"</span></div>").join("")).join("")||'<div class="empty">Nessuna attività aperta da mettere in calendario.</div>';
+    g.items.map(x=>'<div class="sc"><span>'+(x.chS||x.chD?'<label><input type="radio" name="scPick" value="'+esc(x.c.oid)+'"> '+esc(x.c.name)+"</label>":esc(x.c.name))+'</span><span class="num">'+nf.format(x.h)+(x.noEff?" ?":"")+'</span><span class="'+(x.chS?"chg":"")+'">'+esc(dlong.format(x.st))+(x.chS?'<span class="sub"> (era '+esc(x.c.start?dfmt.format(new Date(x.c.start)):"vuota")+")</span>":"")+'</span><span class="'+(x.chD?"chg":"")+'">'+esc(dlong.format(x.du))+(x.chD?'<span class="sub"> (era '+esc(x.c.due?dfmt.format(new Date(x.c.due)):"vuota")+")</span>":"")+"</span></div>").join("")).join("")||'<div class="empty">Nessuna attività aperta da mettere in calendario.</div>';
   $("ovS").hidden=false;$("scNo").focus();
 }
 const dOr=x=>x?dfmt.format(new Date(x)):"vuota";
 async function applySchedule(){
   const b=$("scApply"),chg=S.schedChg||[];if(!chg.length||S.pushing)return;
-  if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Conferma: scrivo le date su "+chg.length+" card";return}
+  if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Conferma: scrivo le date su «"+chg[0].c.name.slice(0,40)+"»";return}
   S.pushing=true;b.disabled=true;$("scNo").disabled=true;renderAll(false);
   let ok=0,ko=0,un=0,halt=null;const items=[];
   for(const x of chg){
@@ -938,6 +938,8 @@ async function doPush(mv){
 $("bPush").onclick=openPush;
 $("dlgNo").onclick=()=>{if(!S.pushing)$("ov").hidden=true};
 $("scApply").onclick=applySchedule;
+$("scL").addEventListener("change",e=>{const t=e.target;if(t.name!=="scPick"||S.pushing)return;const x=(S.schedAll||[]).find(i=>i.c.oid===t.value);
+  S.schedChg=x?[x]:[];const b=$("scApply");b.dataset.arm="";b.hidden=false;b.disabled=!x;b.textContent=x?"Scrivi le date su questa card":"Scegli una card da aggiornare";$("scMsg").textContent=""});
 for(const id of["rQ","rKind","rSt"])$(id).addEventListener("input",renderLog);
 $("bLogin").onclick=()=>auth.login();
 $("bLogout").onclick=()=>{auth.clear();showLogin()};
