@@ -413,7 +413,7 @@ const BOARD="jIAoPknN";                               // bacheca "Lavori In Cors
 const API="https://api.trello.com/1";
 const STORE_KEY="pianificazione.trello.token.rw";
 const SCOPE="read,write",EXPIRY="30days";
-const REG_URL="";                                    // webhook n8n del registro condiviso (vuoto: registro solo su questo browser)
+const REG_URL="https://n8n-theta.tailf61e96.ts.net/webhook/pianificazione-registro";                                    // webhook n8n del registro condiviso (vuoto: registro solo su questo browser)
 const EXCL=["monitoraggio","pianificazione","pending","hot topics","the checklist","archiviato"];
 const NOT_TIPO=new Set(["green","green_light","black_light","pink_dark","black","black_dark"]);
 const DEF_CFG={w:{load:40,skill:35,area:25},defEff:1,onlySkill:true,people:{}};
@@ -919,7 +919,7 @@ function renderPend(){
 }
 function route(){const v=location.hash==="#pending"?"Pend":location.hash==="#pianificazione"?"Plan":location.hash==="#collaboratori"?"Col":location.hash==="#registro"?"Reg":"Quad";
   for(const[k,t]of[["Quad","tabQ"],["Plan","tabA"],["Pend","tabB"],["Col","tabC"],["Reg","tabR"]]){$("v"+k).hidden=k!==v;k===v?$(t).setAttribute("aria-current","page"):$(t).removeAttribute("aria-current")}}
-addEventListener("hashchange",route);
+addEventListener("hashchange",()=>{route();if(location.hash==="#registro")regLoad()});
 
 /* ---------- salvataggio di piano e criteri (solo su questo browser) ---------- */
 function saveCfg(){ls.set("lic-cfg-v1",S.cfg)}
@@ -936,13 +936,29 @@ function logAdd(kind,items){
   if(!items.length)return;
   const e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:new Date().toISOString(),who:S.me?S.me.fullName:"",user:S.me?S.me.username:"",kind,items};
   S.log.unshift(e);S.log=S.log.slice(0,300);ls.set("lic-log-v1",S.log);renderLog();
-  if(REG_URL)fetch(REG_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(e)}).catch(()=>{});
+  regSend(e);
 }
+/* registro condiviso su n8n: ogni chiamata porta il token Trello di chi è collegato, che n8n verifica prima di leggere o scrivere */
+S.reg={rows:null,at:null,err:false};
+async function regCall(body){
+  const r=await fetch(REG_URL,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(Object.assign({token:auth.token},body))});
+  if(!r.ok)throw new Error("registro "+r.status);return r.json()}
+async function regSend(e){if(!REG_URL||e.sync)return;try{const j=await regCall({action:"add",entry:{id:e.id,kind:e.kind,items:e.items}});if(j&&j.ok){e.sync=true;ls.set("lic-log-v1",S.log)}}catch(x){}renderLog()}
+async function regLoad(){
+  if(!REG_URL||!auth.token||S.reg.busy)return;S.reg.busy=true;
+  try{for(const e of S.log.filter(x=>!x.sync).slice(0,20))await regSend(e);
+    const j=await regCall({action:"list"});S.reg.rows=arr(j&&j.entries);S.reg.at=new Date();S.reg.err=false}
+  catch(x){S.reg.err=true}
+  S.reg.busy=false;renderLog();
+}
+function logRows(){if(!S.reg.rows)return S.log;const ids=new Set(S.reg.rows.map(e=>e.id));
+  return S.log.filter(e=>!ids.has(e.id)).concat(S.reg.rows).sort((a,b)=>String(b.at).localeCompare(String(a.at)))}
 function renderLog(){
   const q=$("rQ").value.trim().toLowerCase(),fk=$("rKind").value,fs=$("rSt").value;
-  const rows=S.log.flatMap(e=>arr(e.items).map(i=>({e,i}))).filter(({e,i})=>(!fk||e.kind===fk)&&(!fs||i.st===fs)&&(!q||String(i.name).toLowerCase().includes(q)||String(e.who).toLowerCase().includes(q)));
-  $("rRows").innerHTML=rows.length?rows.slice(0,500).map(({e,i})=>"<tr><td>"+esc(dfmt.format(new Date(e.at))+" "+tfmt.format(new Date(e.at)))+"</td><td>"+esc(e.who||"")+'<div class="sub">'+esc(e.user?"@"+e.user:"")+"</div></td><td>"+esc(KIND[e.kind]||e.kind)+"</td><td>"+esc(i.name)+"</td><td>"+esc(i.from||"")+"</td><td>"+esc(i.to||"")+'</td><td><span class="pill '+(i.st==="ok"?"":i.st==="ko"?"hi":"mid")+'">'+esc(STL[i.st]||i.st)+"</span></td></tr>").join(""):'<tr><td colspan="7" class="empty">'+(S.log.length?"Nessun invio corrisponde ai filtri scelti.":"Nessun invio registrato.")+"</td></tr>";
-  $("rNote").textContent=rows.length+" righe."+(REG_URL?"":" Per ora il registro è tenuto solo su questo browser: vedi gli invii fatti da qui, non quelli dei colleghi.");
+  const src=logRows(),rows=src.flatMap(e=>arr(e.items).map(i=>({e,i}))).filter(({e,i})=>(!fk||e.kind===fk)&&(!fs||i.st===fs)&&(!q||String(i.name).toLowerCase().includes(q)||String(e.who).toLowerCase().includes(q)));
+  $("rRows").innerHTML=rows.length?rows.slice(0,500).map(({e,i})=>"<tr><td>"+esc(dfmt.format(new Date(e.at))+" "+tfmt.format(new Date(e.at)))+"</td><td>"+esc(e.who||"")+'<div class="sub">'+esc(e.user?"@"+e.user:"")+"</div></td><td>"+esc(KIND[e.kind]||e.kind)+"</td><td>"+esc(i.name)+"</td><td>"+esc(i.from||"")+"</td><td>"+esc(i.to||"")+'</td><td><span class="pill '+(i.st==="ok"?"":i.st==="ko"?"hi":"mid")+'">'+esc(STL[i.st]||i.st)+"</span></td></tr>").join(""):'<tr><td colspan="7" class="empty">'+(src.length?"Nessun invio corrisponde ai filtri scelti.":"Nessun invio registrato.")+"</td></tr>";
+  const wait=S.log.filter(e=>!e.sync).length;
+  $("rNote").textContent=rows.length+" righe. "+(S.reg.rows&&!S.reg.err?"Registro condiviso letto alle "+tfmt.format(S.reg.at)+": comprende gli invii di tutti.":S.reg.err?"Il registro condiviso non è raggiungibile in questo momento: vedi solo gli invii fatti da questo browser.":"Lettura del registro condiviso in corso…")+(wait?" "+wait+" invii di questo browser non sono ancora arrivati al registro condiviso: verranno rimandati alla prossima apertura.":"");
 }
 
 /* ---------- invio a Trello ---------- */
@@ -1029,7 +1045,7 @@ async function start(){
   const keepHash=/^#(quadro|pianificazione|pending|collaboratori|registro)$/.test(location.hash);
   auth.load();if(!keepHash&&location.hash)history.replaceState(null,"",location.pathname+location.search);
   if(!auth.token||location.protocol!=="https:"){showLogin();return}
-  $("login").hidden=true;$("app").hidden=false;route();loadSaved();renderLog();
+  $("login").hidden=true;$("app").hidden=false;route();loadSaved();renderLog();regLoad();
   for(const[id,k]of[["fQ","q"],["fStato","stato"],["fSort","sort"]])$(id).value=S.filters[k];
   api("/members/me",{fields:"fullName,username"}).then(m=>{S.me=m;$("me").textContent="Accesso come "+m.fullName+" (@"+m.username+")"}).catch(()=>{});
   loadAll();
