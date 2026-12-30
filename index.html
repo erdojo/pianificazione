@@ -438,6 +438,8 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
           <input id="mwQ" type="search" placeholder="Cerca un'altra card: nome, NTW, centrale…" aria-label="Cerca un'altra card"></div>
         <label for="mwTxt">Commento</label>
         <textarea id="mwTxt" rows="5"></textarea>
+        <span>Allegato</span>
+        <label style="font:inherit;padding-top:6px"><input type="checkbox" id="mwAtt" checked style="width:auto"> Allega la mail alla card come file <span id="mwAttN"></span> <span class="sub">(mittente, destinatari, data, oggetto e testo; senza gli allegati originali)</span></label>
         <span>Campi</span>
         <div id="mwChg" class="sub"></div>
       </div>
@@ -463,7 +465,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-163717";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-164746";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -1140,6 +1142,20 @@ function renderMail(){
 /* ---------- lavorazione di una mail: commento e campi sulla card a nome di chi conferma, poi la mail è segnata come lavorata per tutti ---------- */
 const PRIO=["Lowest","Low","Medium","High","Highest"];
 S.mw=null;
+/* la mail come file .eml (si apre con Outlook), costruita dai dati salvati da n8n: intestazioni e testo */
+const b64u=t=>{const b=new TextEncoder().encode(t);let o="";for(let i=0;i<b.length;i+=8190)o+=String.fromCharCode.apply(null,b.subarray(i,i+8190));return btoa(o)};
+const encW=t=>/^[\x20-\x7e]*$/.test(t)?t:"=?UTF-8?B?"+b64u(t)+"?=";
+function emlName(m){return(String(m.subject||"mail").replace(/[\\/:*?"<>|\r\n\t]+/g," ").replace(/\s+/g," ").trim().slice(0,110)||"mail")+".eml"}
+function emlBlob(m){
+  const ad=(/<([^>]+)>/.exec(m.from||"")||[])[1]||String(m.from||"").trim(),nm=mwName(m),d=new Date(m.date),body=String(m.body||"")+(String(m.body||"").length>=3000?"\n\n[testo troncato: la dashboard conserva i primi 3000 caratteri]":"");
+  const h=["From: "+(nm&&nm!==ad?(/^[\x20-\x7e]*$/.test(nm)?'"'+nm.replace(/["\\]/g,"")+'"':encW(nm))+" <"+ad+">":ad),"To: "+(m.to||"info@thetagroup.it"),"Subject: "+encW(String(m.subject||"")),"Date: "+d.toUTCString().replace("GMT","+0000"),"Message-ID: "+(/^<.*>$/.test(m.id)?m.id:"<"+b64u(String(m.id)).slice(0,40)+"@pianificazione.thetagroup.it>"),"MIME-Version: 1.0","Content-Type: text/plain; charset=UTF-8","Content-Transfer-Encoding: base64","X-Origine: copia creata dalla dashboard Pianificazione, senza allegati"];
+  return new Blob([h.join("\r\n")+"\r\n\r\n"+b64u(body).replace(/(.{76})/g,"$1\r\n")+"\r\n"],{type:"message/rfc822"})}
+async function trelloAttach(cardId,blob,name){
+  const fd=new FormData();fd.append("name",name);fd.append("mimeType","message/rfc822");fd.append("file",blob,name);let r;
+  try{r=await fetch(API+"/cards/"+cardId+"/attachments",{method:"POST",headers:{Authorization:'OAuth oauth_consumer_key="'+API_KEY+'", oauth_token="'+auth.token+'"'},body:fd})}
+  catch(e){const x=new Error("Trello non è raggiungibile: non so se l'allegato è arrivato.");x.code="net";throw x}
+  if(!r.ok){const x=new Error("Trello ha rifiutato l'allegato ("+r.status+").");x.code=r.status;throw x}
+  return r.json()}
 const mwName=m=>String(m.from||"").replace(/<[^>]*>/g,"").replace(/"/g,"").trim()||String(m.from||"");
 function mwCodes(m){return[...new Set((String(m.subject||"").match(TKRE)||[]).map(x=>x.toUpperCase()))]}
 function mwText(m,k){const d=new Date(m.date),when=dfmt.format(d)+" "+tfmt.format(d),who=mwName(m);
@@ -1152,7 +1168,7 @@ function openMail(id){
   const k=TKONE.test(m.subject||"")&&/risolt|chius|resolved/i.test(m.subject||"")?"ticket":/sollecit/i.test(String(m.subject||"")+" "+String(m.body||"").slice(0,300))?"sollecito":p.k==="skip"?"scarta":"risposta";
   S.mw={m,cards:p.cand.map(x=>x.c),f:null,fid:null,chg:null,busy:false};
   const d=new Date(m.date);$("mwH").textContent=String(m.subject||"(senza oggetto)")+" — "+mwName(m)+", "+dfmt.format(d)+" "+tfmt.format(d);
-  $("mwCase").value=k;$("mwQ").value="";mwCardOpts(S.mw.cards,S.mw.cards[0]&&S.mw.cards[0].id);$("mwTxt").value=mwText(m,k);$("mwTxt").dataset.auto="1";
+  $("mwCase").value=k;$("mwQ").value="";$("mwAtt").checked=true;$("mwAtt").disabled=false;$("mwAttN").textContent="«"+emlName(m)+"»";mwCardOpts(S.mw.cards,S.mw.cards[0]&&S.mw.cards[0].id);$("mwTxt").value=mwText(m,k);$("mwTxt").dataset.auto="1";
   $("mwMsg").textContent="";const y=$("mwYes");y.dataset.arm="";y.disabled=false;y.hidden=false;$("mwNo").textContent="Annulla";$("mwCase").disabled=false;
   $("ovM").hidden=false;mwCard();
 }
@@ -1165,7 +1181,7 @@ async function mwCard(){
 }
 function mwPlan(){
   const w=S.mw;if(!w||w.didC)return;const k=$("mwCase").value,c=mwSel(),y=$("mwYes");w.chg=null;y.dataset.arm="";
-  $("mwCard").disabled=$("mwQ").disabled=$("mwTxt").disabled=k==="scarta";
+  $("mwCard").disabled=$("mwQ").disabled=$("mwTxt").disabled=$("mwAtt").disabled=k==="scarta";
   y.textContent=k==="scarta"?"Scarta la mail":"Scrivi sulla card";
   if(k==="scarta"){$("mwChg").textContent="Nessuna scrittura su Trello: la mail viene tolta dall'elenco per tutti.";y.disabled=false;return}
   if(!c){$("mwChg").textContent="Scegli la card su cui scrivere.";y.disabled=true;return}
@@ -1191,14 +1207,15 @@ async function mwConfirm(){
   w.busy=true;y.disabled=true;$("mwNo").disabled=true;let step="";
   try{
     if(k!=="scarta"){
-      if(!w.didC){step="commento";$("mwMsg").textContent="Scrivo il commento…";await apiJson("/cards/"+c.id+"/actions/comments",{text:txt});w.didC=true;$("mwCase").disabled=$("mwCard").disabled=$("mwQ").disabled=$("mwTxt").disabled=true}
+      if(!w.didC){step="commento";$("mwMsg").textContent="Scrivo il commento…";await apiJson("/cards/"+c.id+"/actions/comments",{text:txt});w.didC=true;$("mwCase").disabled=$("mwCard").disabled=$("mwQ").disabled=$("mwTxt").disabled=$("mwAtt").disabled=true}
+      if($("mwAtt").checked&&!w.didA){step="allegato";$("mwMsg").textContent="Allego la mail…";await trelloAttach(c.id,emlBlob(w.m),emlName(w.m));w.didA=true}
       if(w.chg&&!w.didF){step="campo";$("mwMsg").textContent="Aggiorno il campo "+w.chg.field+"…";await apiJson("/cards/"+c.id+"/customField/"+S.cfN[w.chg.field].id+"/item",w.chg.body,"PUT");w.didF=true}}
     step="registro";$("mwMsg").textContent="Segno la mail come lavorata…";
-    await mailDone(w.m,k==="scarta"?"scartata":"lavorata",{caso:k,card_id:c&&k!=="scarta"?c.id:"",card_name:c&&k!=="scarta"?c.name:"",nota:k==="scarta"?"":txt.slice(0,600),modifiche:w.chg&&k!=="scarta"?w.chg.txt:""});
-    $("ovM").hidden=true;S.mw=null;setStatus(k==="scarta"?"Mail scartata: tolta dall'elenco per tutti.":"Mail lavorata: commento"+(w.chg?" e campo "+w.chg.field:"")+" scritti sulla card a tuo nome.");
+    await mailDone(w.m,k==="scarta"?"scartata":"lavorata",{caso:k,card_id:c&&k!=="scarta"?c.id:"",card_name:c&&k!=="scarta"?c.name:"",nota:k==="scarta"?"":txt.slice(0,600),modifiche:[w.didA&&"mail allegata",w.chg&&k!=="scarta"&&w.chg.txt].filter(Boolean).join(" · ")});
+    $("ovM").hidden=true;S.mw=null;setStatus(k==="scarta"?"Mail scartata: tolta dall'elenco per tutti.":"Mail lavorata: commento"+(w.didA?", mail allegata":"")+(w.chg?", campo "+w.chg.field:"")+" scritti sulla card a tuo nome.");
   }catch(e){
-    $("mwMsg").textContent=(step==="commento"?"Commento non scritto. ":step==="campo"?"Commento scritto, ma il campo non è stato modificato: correggilo su Trello. ":"Su Trello è tutto scritto, ma la mail non è stata segnata come lavorata: riprova con Conferma. ")+(e.message||"");
-    y.dataset.arm="1";y.textContent=step==="registro"?"Riprova a segnare come lavorata":step==="campo"?"Riprova il campo":"Riprova";y.disabled=false}
+    $("mwMsg").textContent=(step==="commento"?"Commento non scritto. ":step==="allegato"?"Commento scritto, ma la mail non è stata allegata. ":step==="campo"?"Commento scritto, ma il campo non è stato modificato: correggilo su Trello. ":"Su Trello è tutto scritto, ma la mail non è stata segnata come lavorata: riprova con Conferma. ")+(e.message||"");
+    y.dataset.arm="1";y.textContent=step==="registro"?"Riprova a segnare come lavorata":step==="campo"?"Riprova il campo":step==="allegato"?"Riprova l'allegato":"Riprova";y.disabled=false}
   w.busy=false;$("mwNo").disabled=false;
 }
 
