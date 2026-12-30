@@ -178,7 +178,9 @@ button.br:hover{background:var(--bg)}
 .filters{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .filters input,.filters select{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 8px;min-width:0;max-width:100%}
 .filters input{flex:1 1 180px}
-.tw{overflow-x:auto}
+.tw{overflow:auto;max-height:calc(100vh - 76px)}
+.tw thead th{position:sticky;top:0;z-index:1;background:var(--panel);box-shadow:inset 0 -1px 0 var(--line)}
+.filters{position:sticky;top:0;z-index:3;background:var(--panel);border-radius:8px 8px 0 0}
 table{border-collapse:collapse;width:100%;min-width:940px}
 th{font:600 12px var(--f-d);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -407,7 +409,7 @@ tr.planned td select{border-color:var(--accent);background:var(--accent-soft)}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-144553";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-144930";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
