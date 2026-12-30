@@ -465,7 +465,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-164746";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1230-170158";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -568,7 +568,7 @@ async function loadAll(){
     const cards=new Map();
     for(const r of arr(raw)){const x=byId[r.idList];if(!x)continue;const k=mkCard(r,x[0],x[1]);cards.set(k.oid,k)}
     const lname={};for(const l of arr(lists))lname[l.id]=String(l.name||"").trim();
-    S.all=arr(raw).map(r=>({id:r.id,name:String(r.name||""),url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",list:lname[r.idList]||"",last:r.dateLastActivity||""}));S.lname=lname;S.mail.idx=null;for(const m of S.mail.rows){m._p=null;m._tk=false}
+    S.all=arr(raw).filter(r=>!r.closed&&lname[r.idList]).map(r=>({id:r.id,name:String(r.name||""),url:/^https:\/\//.test(r.shortUrl||"")?r.shortUrl:"",list:lname[r.idList]||"",last:r.dateLastActivity||""}));S.lname=lname;S.mail.idx=null;for(const m of S.mail.rows){m._p=null;m._tk=false}
     S.cards=cards;S.loaded=true;S.loadedAt=new Date();S.nRaw=arr(raw).length;S.nCf=arr(cfs).length;S.actAll=null;S.act={};
     await stLoad();
     for(const k of Object.keys(S.plan)){const c=cards.get(k);if(!c||c.kind!=="todo"||!S.tech.some(p=>p.oid===S.plan[k]))delete S.plan[k]}
@@ -1099,8 +1099,8 @@ async function mailTickets(){
     const codes=[...new Set((String(m.subject||"").match(TKRE)||[]).map(x=>x.toUpperCase()))];if(!codes.length||m._tk||(m._p&&m._p.k==="skip"))continue;
     const found=new Map();let fail=false;
     for(const code of codes){
-      if(!S.mail.tk[code]){try{const r=await api("/search",{query:code+" board:"+BOARD,modelTypes:"cards",card_fields:"name,shortUrl,idList,closed",cards_limit:"10",partial:"false"});
-          S.mail.tk[code]=arr(r&&r.cards).map(c=>({id:c.id,name:String(c.name||""),url:/^https:\/\//.test(c.shortUrl||"")?c.shortUrl:"",list:(S.lname&&S.lname[c.idList])||(c.closed?"archiviata":"")}))}
+      if(!S.mail.tk[code]){try{const r=await api("/search",{query:code+" board:"+BOARD+" is:open",modelTypes:"cards",card_fields:"name,shortUrl,idList,closed",cards_limit:"10",partial:"false"});
+          S.mail.tk[code]=arr(r&&r.cards).filter(c=>!c.closed&&S.lname&&S.lname[c.idList]).map(c=>({id:c.id,name:String(c.name||""),url:/^https:\/\//.test(c.shortUrl||"")?c.shortUrl:"",list:(S.lname&&S.lname[c.idList])||(c.closed?"archiviata":"")}))}
         catch(e){fail=true;S.mail.tkFail=Date.now();break}}
       for(const c of S.mail.tk[code])found.set(c.id,c)}
     if(fail)break;
