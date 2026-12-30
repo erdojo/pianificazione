@@ -4,23 +4,226 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
 <title>Pianificazione – Theta Group</title>
 <style>
-  html, body { height: 100%; margin: 0; }
-  body {
-    display: flex; align-items: center; justify-content: center;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: #f4f5f7; color: #172b4d;
-  }
-  main { text-align: center; padding: 2rem; }
-  h1 { font-size: 1.6rem; margin: 0 0 .5rem; }
-  p { margin: 0; color: #5e6c84; }
+  :root { --ink:#172b4d; --muted:#5e6c84; --line:#dfe1e6; --bg:#f4f5f7; --card:#fff;
+          --blue:#0c66e4; --ok:#1f845a; --bad:#c9372c; --warn:#a54800; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background:var(--bg); color:var(--ink); line-height:1.45; }
+  main { max-width: 760px; margin: 0 auto; padding: 2rem 1rem 3rem; }
+  h1 { font-size:1.5rem; margin:0 0 .25rem; }
+  .sub { color:var(--muted); margin:0 0 1.5rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:1.25rem; margin-bottom:1rem; }
+  button { font:inherit; padding:.55rem 1rem; border-radius:6px; border:1px solid var(--line);
+           background:#fff; color:var(--ink); cursor:pointer; }
+  button.primary { background:var(--blue); border-color:var(--blue); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; }
+  table { width:100%; border-collapse:collapse; margin-top:.75rem; }
+  th, td { text-align:left; padding:.45rem .5rem; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:.85rem; }
+  td.num { font-variant-numeric: tabular-nums; white-space:nowrap; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+  .note { color:var(--muted); font-size:.9rem; margin:.75rem 0 0; }
+  [hidden] { display:none !important; }
 </style>
 </head>
 <body>
 <main>
   <h1>Pianificazione – Theta Group</h1>
-  <p>In costruzione.</p>
+  <p class="sub">Pagina di verifica del collegamento con Trello. Non è ancora la dashboard.</p>
+
+  <div class="card" id="box-https" hidden>
+    <strong class="warn">Connessione non protetta.</strong>
+    <p class="note">Questa pagina va aperta in <code>https://</code>. L'accesso a Trello è disattivato finché il certificato non è attivo.</p>
+  </div>
+
+  <div class="card" id="box-login" hidden>
+    <p style="margin-top:0">Accedi con il tuo account Trello. Per questa verifica viene chiesto il solo permesso di <strong>lettura</strong>, valido <strong>1 giorno</strong>.</p>
+    <button class="primary" id="btn-login">Accedi con Trello</button>
+  </div>
+
+  <div class="card" id="box-app" hidden>
+    <div class="row" style="justify-content:space-between">
+      <div>Accesso come <strong id="who">…</strong></div>
+      <div class="row">
+        <button id="btn-run">Ripeti verifica</button>
+        <button id="btn-logout">Esci</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Verifica</th><th>Esito</th><th>Tempo</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="note" id="summary"></p>
+  </div>
 </main>
+
+<script>
+(function () {
+  'use strict';
+
+  // --- Configurazione -------------------------------------------------------
+  var API_KEY   = '3c57652cc8ede0762ccd73be3db3b8f4';   // chiave pubblica dell'app "Dashboard Pianificazione"
+  var APP_NAME  = 'Dashboard Pianificazione';
+  var BOARD     = 'jIAoPknN';                           // bacheca "Lavori In Corso"
+  var API       = 'https://api.trello.com/1';
+  var STORE_KEY = 'pianificazione.trello.token';
+  var SCOPE     = 'read';
+  var EXPIRY    = '1day';
+
+  // --- Accesso (modulo isolato: sostituibile con OAuth 2.0) -----------------
+  var auth = {
+    token: null,
+    load: function () {
+      var m = /[#&]token=([0-9a-zA-Z]+)/.exec(location.hash);
+      if (m) {
+        this.save(m[1]);
+        history.replaceState(null, '', location.pathname + location.search);
+      } else if (/[#&]error=/.test(location.hash)) {
+        history.replaceState(null, '', location.pathname + location.search);
+      } else {
+        try { this.token = localStorage.getItem(STORE_KEY); } catch (e) { this.token = null; }
+      }
+      return this.token;
+    },
+    save: function (t) {
+      this.token = t;
+      try { localStorage.setItem(STORE_KEY, t); } catch (e) { /* resta in memoria */ }
+    },
+    clear: function () {
+      this.token = null;
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+    },
+    login: function () {
+      var q = new URLSearchParams({
+        expiration: EXPIRY, scope: SCOPE, response_type: 'token',
+        key: API_KEY, name: APP_NAME,
+        callback_method: 'fragment',
+        return_url: location.origin + location.pathname
+      });
+      location.assign('https://trello.com/1/authorize?' + q.toString());
+    }
+  };
+
+  // --- Chiamate API ---------------------------------------------------------
+  // Prima prova con le credenziali nell'intestazione; se il browser la rifiuta
+  // (CORS), ripiega sui parametri nell'indirizzo e lo segnala.
+  var transport = null; // 'header' | 'query'
+
+  function call(path, params) {
+    var qs = new URLSearchParams(params || {});
+    function viaHeader() {
+      return fetch(API + path + (qs.toString() ? '?' + qs : ''), {
+        headers: { Authorization: 'OAuth oauth_consumer_key="' + API_KEY + '", oauth_token="' + auth.token + '"' }
+      });
+    }
+    function viaQuery() {
+      var q2 = new URLSearchParams(qs); q2.set('key', API_KEY); q2.set('token', auth.token);
+      return fetch(API + path + '?' + q2);
+    }
+    var p;
+    if (transport === 'query') p = viaQuery();
+    else p = viaHeader().then(function (r) { transport = 'header'; return r; },
+                              function () { transport = 'query'; return viaQuery(); });
+    return p.then(function (r) {
+      if (r.status === 401) { var e = new Error('Accesso scaduto o revocato'); e.code = 401; throw e; }
+      if (!r.ok) { var e2 = new Error('Trello ha risposto ' + r.status); e2.code = r.status; throw e2; }
+      return r.json();
+    });
+  }
+
+  // --- Interfaccia ----------------------------------------------------------
+  function $(id) { return document.getElementById(id); }
+  function show(id, on) { $(id).hidden = !on; }
+
+  function addRow(label) {
+    var tr = document.createElement('tr');
+    ['', '', ''].forEach(function () { tr.appendChild(document.createElement('td')); });
+    tr.children[0].textContent = label;
+    tr.children[1].textContent = '…';
+    tr.children[2].className = 'num';
+    $('rows').appendChild(tr);
+    return tr;
+  }
+  function setRow(tr, text, cls, ms) {
+    tr.children[1].textContent = text;
+    tr.children[1].className = cls || '';
+    tr.children[2].textContent = (ms == null) ? '' : (ms / 1000).toFixed(2) + ' s';
+  }
+
+  function step(label, fn) {
+    var tr = addRow(label), t0 = performance.now();
+    return fn().then(function (text) {
+      setRow(tr, text, 'ok', performance.now() - t0); return true;
+    }, function (err) {
+      setRow(tr, err.message || 'Errore di rete', 'bad', performance.now() - t0);
+      if (err.code === 401) throw err;
+      return false;
+    });
+  }
+
+  function run() {
+    $('rows').textContent = '';
+    $('summary').textContent = '';
+    $('btn-run').disabled = true;
+    var t0 = performance.now(), okAll = true;
+    function track(ok) { okAll = okAll && ok; }
+
+    step('Identità', function () {
+      return call('/members/me', { fields: 'fullName,username' }).then(function (m) {
+        $('who').textContent = m.fullName + ' (@' + m.username + ')';
+        return m.fullName;
+      });
+    }).then(track).then(function () {
+      return step('Bacheca', function () {
+        return call('/boards/' + BOARD, { fields: 'name' }).then(function (b) { return b.name; });
+      });
+    }).then(track).then(function () {
+      return step('Liste aperte', function () {
+        return call('/boards/' + BOARD + '/lists', { filter: 'open', fields: 'name' }).then(function (l) {
+          var todo = l.filter(function (x) { return /^to do/i.test(x.name); }).length;
+          return l.length + ' liste, di cui ' + todo + ' TO DO';
+        });
+      });
+    }).then(track).then(function () {
+      return step('Definizioni dei campi personalizzati', function () {
+        return call('/boards/' + BOARD + '/customFields', { fields: 'name' }).then(function (f) { return f.length + ' campi'; });
+      });
+    }).then(track).then(function () {
+      return step('Card aperte con campi personalizzati, in una sola chiamata', function () {
+        return call('/boards/' + BOARD + '/cards', { filter: 'open', fields: 'idList', customFieldItems: 'true' }).then(function (c) {
+          var withCf = c.filter(function (x) { return x.customFieldItems && x.customFieldItems.length; }).length;
+          return c.length + ' card, ' + withCf + ' con almeno un campo valorizzato';
+        });
+      });
+    }).then(track).then(function () {
+      var tot = ((performance.now() - t0) / 1000).toFixed(1);
+      var how = transport === 'header' ? 'credenziali nell\'intestazione' : 'credenziali nell\'indirizzo (ripiego)';
+      $('summary').textContent = (okAll ? 'Tutte le verifiche superate' : 'Alcune verifiche non superate')
+        + ' in ' + tot + ' s. Chiamate dirette dal browser: ' + how + '.';
+    }).catch(function (err) {
+      if (err && err.code === 401) { auth.clear(); render(); }
+    }).then(function () { $('btn-run').disabled = false; });
+  }
+
+  function render() {
+    var secure = location.protocol === 'https:';
+    show('box-https', !secure);
+    show('box-login', secure && !auth.token);
+    show('box-app', secure && !!auth.token);
+    if (secure && auth.token) run();
+  }
+
+  $('btn-login').addEventListener('click', function () { auth.login(); });
+  $('btn-logout').addEventListener('click', function () { auth.clear(); render(); });
+  $('btn-run').addEventListener('click', run);
+
+  auth.load();
+  render();
+})();
+</script>
 </body>
 </html>
