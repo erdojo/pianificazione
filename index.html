@@ -926,7 +926,7 @@ addEventListener("hashchange",()=>{route();if(location.hash==="#registro")regLoa
 /* ---------- salvataggio di piano e criteri (solo su questo browser) ---------- */
 let cfgT=null,planT=null;
 function saveCfg(){ls.set("lic-cfg-v1",S.cfg);S.st.cfgDirty=true;clearTimeout(cfgT);cfgT=setTimeout(cfgSync,1500)}
-function savePlan(){ls.set("lic-plan-v1",S.plan);clearTimeout(planT);planT=setTimeout(planSync,800)}
+function savePlan(){ls.set("lic-plan-v1",S.plan);clearTimeout(planT);planT=setTimeout(planSync,250)}
 
 /* ---------- piano e criteri condivisi su n8n ---------- */
 S.st={ok:false,err:false,busy:false,again:false,cfgDirty:false,srv:null,meta:{},cfgBy:"",cfgAt:"",at:null};
@@ -1056,7 +1056,13 @@ $("bRefresh").onclick=()=>loadAll();
 $("bPropose").onclick=()=>{if(S.loaded)propose()};
 $("bClear").onclick=()=>{const b=$("bClear");if(b.dataset.arm!=="1"){b.dataset.arm="1";b.textContent="Conferma: azzera per tutti";setTimeout(()=>{b.dataset.arm="";b.textContent="Azzera piano"},5000);return}
   b.dataset.arm="";b.textContent="Azzera piano";S.plan={};savePlan();renderAll(true);setStatus("Piano azzerato per tutti. Su Trello non è cambiato nulla.")};
-setInterval(()=>{if(document.hidden||S.busy||S.pushing||!S.loaded||!S.st.srv)return;stLoad().then(()=>{if(S.loaded)renderAll(false)})},60000);
+/* allineamento con i colleghi: ogni 8 secondi nel tab Pianificazione, ogni 60 altrove, e subito quando si torna sulla pagina */
+let stLast=0;
+function stTick(force){const fast=location.hash==="#pianificazione",now=Date.now();
+  if(document.hidden||S.busy||S.pushing||!S.loaded||!S.st.srv)return;if(!force&&now-stLast<(fast?8000:60000))return;stLast=now;
+  const before=JSON.stringify(S.plan);stLoad().then(()=>{if(S.loaded&&JSON.stringify(S.plan)!==before)renderAll(false)})}
+setInterval(()=>stTick(false),2000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)stTick(true)});
 for(const[id,u]of[["uH","h"],["uN","n"]])$(id).onclick=()=>{S.unit=u;$("uH").setAttribute("aria-pressed",u==="h");$("uN").setAttribute("aria-pressed",u==="n");if(S.loaded)renderQuad()};
 for(const id of["cWho","cQ","cStato","cImp","cTipo","cSort"])$(id).addEventListener("input",()=>{if(S.loaded)renderCol()});
 $("actBtn").onclick=loadAct;
