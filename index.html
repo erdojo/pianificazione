@@ -132,7 +132,8 @@ button.br:hover{background:var(--bg)}
 </style>
 <section class="box qc" style="margin-bottom:12px">
   <h3>Mix di attività di ogni impresa</h3>
-  <div class="sub" style="margin:2px 0 8px;max-width:85ch">Ogni riga è un'impresa: più la cella è scura, più quel tipo di attività pesa sul totale di quell'impresa. Comprende lavori aperti e fermi. Clic sul nome per vedere il dettaglio qui sotto.</div>
+  <div class="sub" style="margin:2px 0 8px;max-width:85ch">Ogni riga è un'impresa: più la cella è scura, più quel tipo di attività pesa sul totale di quell'impresa. Clic sul nome per vedere il dettaglio qui sotto.</div>
+  <div id="mxP" role="group" aria-label="Card in pending nella tabella" style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><span class="sub">Card in pending:</span><button type="button" data-p="all">Comprese</button><button type="button" data-p="no">Escluse</button><button type="button" data-p="only">Solo pending</button><span class="sub" id="mxPn"></span></div>
   <div class="tw"><table class="mx" id="mx"></table></div>
 </section>
 <div class="qbar">
@@ -465,7 +466,7 @@ td details summary{cursor:pointer;color:var(--accent);font-size:12px}
 <script>
 "use strict";
 /* ---------- configurazione ---------- */
-const BUILD="1230-173656";                               // sostituito a ogni pubblicazione, confrontato con version.txt
+const BUILD="1231-094604";                               // sostituito a ogni pubblicazione, confrontato con version.txt
 const API_KEY="3c57652cc8ede0762ccd73be3db3b8f4";   // chiave pubblica dell'app Trello "Dashboard Pianificazione"
 const APP_NAME="Dashboard Pianificazione";
 const BOARD="jIAoPknN";                               // bacheca "Lavori In Corso"
@@ -853,10 +854,17 @@ function renderQuad(){
   const impO=[...tI].sort((a,b)=>b[1]-a[1]).map(x=>x[0]),tipO=[...tT].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   const s2=$("qImp2"),cur=s2.value&&tI.has(s2.value)?s2.value:(impO.find(x=>x!==NI)||impO[0]||"");
   s2.innerHTML=impO.map(i=>'<option value="'+esc(i)+'">'+esc(i)+" · "+esc(S.unit==="h"?h(tI.get(i)):fmt(tI.get(i))+" card")+"</option>").join("");s2.value=cur;
-  const TC=10,cols=tipO.slice(0,TC),restT=tipO.slice(TC),rowsI=impO.slice(0,14);
-  $("mx").innerHTML=impO.length?"<thead><tr><th>Impresa</th>"+cols.map(t=>"<th>"+esc(t)+"</th>").join("")+(restT.length?"<th>Altri tipi</th>":"")+"<th>Totale</th></tr></thead><tbody>"+rowsI.map(i=>{
-    const vs=cols.map(t=>cell.get(i+"|"+t)||0);if(restT.length)vs.push(restT.reduce((a,t)=>a+(cell.get(i+"|"+t)||0),0));const m=Math.max(1e-9,...vs);
-    return'<tr class="'+(i===cur?"on":"")+'"><td><button type="button" data-i="'+esc(i)+'">'+esc(i)+"</button></td>"+vs.map((v,k)=>"<td>"+(v>0?'<span title="'+esc(i+" · "+(cols[k]||"Altri tipi")+": "+fmt(v)+(S.unit==="h"?" h":" card"))+'" style="background:color-mix(in srgb,var(--s1) '+Math.round(8+v/m*52)+'%,transparent)">'+fmt(v)+"</span>":"")+"</td>").join("")+'<td class="tot">'+fmt(tI.get(i))+"</td></tr>"}).join("")+"</tbody>":"";
+  /* la tabella del mix può comprendere, escludere o mostrare solo le card in pending; il dettaglio sotto non cambia */
+  const mp0=S.mxPend||"all",mb=mp0==="no"?base.filter(c=>!pendingOn(c)):mp0==="only"?base.filter(pendingOn):base,xI=new Map(),xT=new Map(),xc=new Map();
+  for(const c of mb){const v=val(c);for(const i of(c.imp.length?c.imp:[NI])){xI.set(i,(xI.get(i)||0)+v);for(const t of(c.tipi.length?c.tipi:[NT]))xc.set(i+"|"+t,(xc.get(i+"|"+t)||0)+v)}for(const t of(c.tipi.length?c.tipi:[NT]))xT.set(t,(xT.get(t)||0)+v)}
+  const xImp=[...xI].sort((a,b)=>b[1]-a[1]).map(x=>x[0]),xTip=[...xT].sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  for(const b of $("mxP").querySelectorAll("button"))b.className=b.dataset.p===mp0?"primary":"";
+  $("mxPn").textContent=mb.length+" card su "+base.length+(S.unit==="h"?" · "+h(sum(mb)):"");
+  $("mxP").onclick=e=>{const b=e.target.closest("button[data-p]");if(b){S.mxPend=b.dataset.p;renderQuad()}};
+  const TC=10,cols=xTip.slice(0,TC),restT=xTip.slice(TC),rowsI=xImp.slice(0,14);
+  $("mx").innerHTML=xImp.length?"<thead><tr><th>Impresa</th>"+cols.map(t=>"<th>"+esc(t)+"</th>").join("")+(restT.length?"<th>Altri tipi</th>":"")+"<th>Totale</th></tr></thead><tbody>"+rowsI.map(i=>{
+    const vs=cols.map(t=>xc.get(i+"|"+t)||0);if(restT.length)vs.push(restT.reduce((a,t)=>a+(xc.get(i+"|"+t)||0),0));const m=Math.max(1e-9,...vs);
+    return'<tr class="'+(i===cur?"on":"")+'"><td><button type="button" data-i="'+esc(i)+'">'+esc(i)+"</button></td>"+vs.map((v,k)=>"<td>"+(v>0?'<span title="'+esc(i+" · "+(cols[k]||"Altri tipi")+": "+fmt(v)+(S.unit==="h"?" h":" card"))+'" style="background:color-mix(in srgb,var(--s1) '+Math.round(8+v/m*52)+'%,transparent)">'+fmt(v)+"</span>":"")+"</td>").join("")+'<td class="tot">'+fmt(xI.get(i))+"</td></tr>"}).join("")+"</tbody>":'<tbody><tr><td class="sub" style="padding:8px">Nessuna card con questo filtro.</td></tr></tbody>';
   $("mx").onclick=e=>{const b=e.target.closest("button[data-i]");if(b){$("qImp2").value=b.dataset.i;renderQuad()}};
   const mine=base.filter(c=>cur===NI?!c.imp.length:c.imp.includes(cur)),mo=mine.filter(c=>!pendingOn(c)),mp=mine.filter(pendingOn).map(pinf);
   $("qImp2s").textContent=mine.length?h(sum(mo))+" lavorabili su "+mo.length+" card, di cui "+h(sum(mo.filter(c=>c.kind==="todo")))+" da assegnare · "+mp.length+" card ferme"+(mp.length?" ("+mp.filter(x=>x.st==="over").length+" oltre i giorni previsti)":""):"";
